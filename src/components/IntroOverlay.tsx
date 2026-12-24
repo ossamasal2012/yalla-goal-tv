@@ -7,10 +7,20 @@ interface IntroOverlayProps {
   onFinish: () => void;
 }
 
+type FrameAwareVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: () => void) => number;
+};
+
+const removeBootSplash = () => {
+  document.getElementById('yg-boot-splash')?.remove();
+};
+
 export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const doneRef = useRef(false);
+  const frameRevealScheduledRef = useRef(false);
   const [leaving, setLeaving] = useState(false);
+  const [videoFrameVisible, setVideoFrameVisible] = useState(false);
 
   const releaseVideo = () => {
     const v = videoRef.current;
@@ -27,11 +37,36 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
+    removeBootSplash();
     setLeaving(true);
     window.setTimeout(onFinish, 220);
   };
 
+  // Keep the original first frame visible until the WebView has actually presented
+  // a decoded video frame. This avoids exposing the empty HTML media surface.
+  const revealAfterFirstFrame = () => {
+    const video = videoRef.current as FrameAwareVideo | null;
+    if (!video || frameRevealScheduledRef.current) return;
+    frameRevealScheduledRef.current = true;
+
+    const reveal = () => {
+      setVideoFrameVisible(true);
+      removeBootSplash();
+    };
+
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      video.requestVideoFrameCallback(reveal);
+    } else {
+      // Older Android System WebView versions do not expose requestVideoFrameCallback.
+      window.requestAnimationFrame(() => window.requestAnimationFrame(reveal));
+    }
+  };
+
   useEffect(() => {
+    if (mode !== 'video') {
+      removeBootSplash();
+    }
+
     const fallbackTimer = window.setTimeout(finish, mode === 'classic' ? 1500 : 7500);
     const onKey = (e: KeyboardEvent) => {
       if (['Enter', 'Escape', 'Backspace', ' '].includes(e.key)) {
@@ -47,6 +82,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
       const p = v.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
+          // Keep the poster visible instead of exposing an empty media player surface.
           window.setTimeout(finish, 900);
         });
       }
@@ -55,6 +91,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
     return () => {
       window.clearTimeout(fallbackTimer);
       window.removeEventListener('keydown', onKey);
+      removeBootSplash();
       releaseVideo();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,17 +107,32 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
       }`}
     >
       {mode === 'video' ? (
-        <div className="relative w-full h-full flex items-center justify-center bg-black">
+        <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
+          <img
+            src="/intro_first.jpg"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className={`absolute inset-0 w-full h-full object-contain bg-black transition-opacity duration-150 ${
+              videoFrameVisible ? 'opacity-0' : 'opacity-100'
+            }`}
+          />
           <video
             ref={videoRef}
             src="/intro.mp4"
+            poster="/intro_first.jpg"
             playsInline
             muted
             autoPlay
+            controls={false}
+            disablePictureInPicture
             preload="auto"
+            onPlaying={revealAfterFirstFrame}
             onEnded={finish}
             onError={finish}
-            className="w-full h-full object-contain bg-black"
+            className={`absolute inset-0 w-full h-full object-contain bg-black transition-opacity duration-150 ${
+              videoFrameVisible ? 'opacity-100' : 'opacity-0'
+            }`}
           />
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-black/82 text-[0.8rem] text-white/85 font-bold">
             اضغط OK للتخطي
