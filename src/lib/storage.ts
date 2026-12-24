@@ -73,9 +73,9 @@ export function saveDisplayMode(mode: DisplayMode): void {
 export function loadIntroMode(): IntroMode {
   try {
     const v = localStorage.getItem(STORAGE_KEYS.INTRO_MODE);
-    return v === 'video' ? 'video' : 'classic';
+    return v === 'classic' ? 'classic' : 'video';
   } catch {
-    return 'classic';
+    return 'video';
   }
 }
 
