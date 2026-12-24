@@ -4,8 +4,8 @@ apply plugin: 'com.android.application'
 def ygMinify = (project.findProperty('ygMinify') != 'false')
 
 // عدّل versionCode و versionName هنا لإصدار تحديث جديد عبر نظام التحديث و GitHub Actions
-def ygVersionCode = 84
-def ygVersionName = "8.4"
+def ygVersionCode = 85
+def ygVersionName = "8.5"
 
 android {
     namespace 'com.yallagoal.app'
@@ -25,7 +25,7 @@ android {
         }
 
         // متغيرات نظام التحديث (قابلة للقراءة من BuildConfig داخل كود الجافا)
-        buildConfigField "String", "UPDATE_REPO", '"ossamasal2012/otv"'
+        buildConfigField "String", "UPDATE_REPO", '"ossamasal2012/yalla-goal-tv"'
         buildConfigField "boolean", "IS_TV_BUILD", "true"
     }
 

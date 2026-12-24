@@ -15,6 +15,7 @@ export interface NativeAudioCatalog {
 interface YallaTvBridgeInterface {
   isNativePlayerAvailable?: () => boolean;
   getAppVersion?: () => string;
+  checkForUpdates?: () => void;
   playNative?: (jsonPayload: string) => void;
 }
 

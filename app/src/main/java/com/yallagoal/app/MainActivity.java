@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -77,6 +79,8 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout rootLayout;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
+    private TvUpdateManager updateManager;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     /**
      * يُستدعى من TvPlayerActivity لمزامنة حالة المفضلة مع واجهة React فوراً.
@@ -101,6 +105,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeInstance = new WeakReference<>(this);
+        updateManager = new TvUpdateManager(this);
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0A0A0D")));
@@ -197,6 +202,10 @@ public class MainActivity extends AppCompatActivity {
             webView.restoreState(savedInstanceState);
         }
         webView.requestFocus();
+        // Check for a new signed OTA package after the TV interface has started.
+        mainHandler.postDelayed(() -> {
+            if (updateManager != null) updateManager.checkForUpdate(false);
+        }, 15000L);
     }
 
     @Nullable
@@ -321,6 +330,7 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         activeInstance = new WeakReference<>(this);
         hideSystemBars();
+        if (updateManager != null) updateManager.onResume();
         if (webView != null) {
             webView.resumeTimers();
             webView.onResume();
@@ -369,6 +379,13 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public String getAppVersion() {
             return BuildConfig.VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public void checkForUpdates() {
+            runOnUiThread(() -> {
+                if (updateManager != null) updateManager.checkForUpdate(true);
+            });
         }
 
         @JavascriptInterface

@@ -46,22 +46,28 @@ jobs:
         run: |
           VC=$(grep -E "def ygVersionCode\s*=" app/build.gradle | head -n1 | grep -oE "[0-9]+")
           VN=$(grep -E "def ygVersionName\s*=" app/build.gradle | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          echo "code=${VC:-82}" >> "$GITHUB_OUTPUT"
-          echo "name=${VN:-8.2}" >> "$GITHUB_OUTPUT"
-          echo "Detected version: ${VN:-8.2} (code ${VC:-82})"
+          test -n "$VC" && test -n "$VN"
+          echo "code=$VC" >> "$GITHUB_OUTPUT"
+          echo "name=$VN" >> "$GITHUB_OUTPUT"
+          echo "Detected version: $VN (code $VC)"
 
-      - name: Decode signing keystore (if configured in GitHub Secrets)
+      - name: Decode and validate stable release signing key
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Stable signing secrets are missing. This run will build a DEBUG artifact only; the public OTA release will NOT be replaced."
+          else
             echo "$KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release.jks"
+            test -s "${{ github.workspace }}/release.jks"
+            keytool -list -keystore "${{ github.workspace }}/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "KEYSTORE_PATH=${{ github.workspace }}/release.jks" >> "$GITHUB_ENV"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "No KEYSTORE_BASE64 secret found — will build Debug APK"
           fi
 
       - name: Build Android TV APK
@@ -76,46 +82,93 @@ jobs:
               gradle :app:assembleRelease -PygMinify=false --no-daemon
             }
             APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            BUILD_KIND="signed-release"
           else
             gradle :app:assembleDebug --no-daemon
             APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+            BUILD_KIND="debug-only"
           fi
+          test -s "$APK_SRC"
           mkdir -p out-apk
           cp "$APK_SRC" "out-apk/YallaGoal-TV-v${{ steps.version.outputs.name }}.apk"
+          echo "Build kind: $BUILD_KIND"
           ls -lh out-apk/
 
-      - name: Update latest GitHub Release
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+      - name: Prepare OTA manifest and checksum
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          APK_FILE="app/build/outputs/apk/release/app-release.apk"
+          SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
+          SIZE=$(stat -c%s "$APK_FILE")
+          cat > out-apk/version.json <<EOF
+          {
+            "schemaVersion": 1,
+            "packageName": "com.yallagoal.tv",
+            "versionCode": ${VERSION_CODE},
+            "versionName": "${VERSION_NAME}",
+            "download_url": "https://github.com/ossamasal2012/yalla-goal-tv/releases/download/latest/YallaGoal-TV-latest.apk",
+            "sha256": "${SHA256}",
+            "sizeBytes": ${SIZE},
+            "force_update": false,
+            "changelog": "يتوفر إصدار جديد من يلا گول TV (${VERSION_NAME}). يتضمن تحسينات واستقراراً لنظام التطبيق والتحديثات."
+          }
+          EOF
+          python3 -m json.tool out-apk/version.json >/dev/null
+          echo "OTA manifest prepared; SHA-256: $SHA256"
+
+      - name: Verify release signing before publishing
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          APK_FILE="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_FILE"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK_FILE"
+
+      - name: Publish signed APK and version manifest to latest release
+        if: steps.signing.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           TAG="latest"
-          VERSION="${{ steps.version.outputs.name }}"
-          CODE="${{ steps.version.outputs.code }}"
-          APK_FILE="out-apk/YallaGoal-TV-v${VERSION}.apk"
           LATEST_APK="out-apk/YallaGoal-TV-latest.apk"
-          cp "$APK_FILE" "$LATEST_APK"
-          TITLE="يلا گول TV v${VERSION} (Latest)"
-          NOTES="آخر نسخة من تطبيق يلا گول TV (v${VERSION} - versionCode: ${CODE})."
+          cp app/build/outputs/apk/release/app-release.apk "$LATEST_APK"
+          # Never publish a downgrade or a repeated versionCode.
+          if curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/version.json" -o /tmp/previous-version.json; then
+            PREVIOUS_CODE=$(python3 -c "import json; print(int(json.load(open('/tmp/previous-version.json')).get('versionCode', 0)))")
+            if [ "$VERSION_CODE" -le "$PREVIOUS_CODE" ]; then
+              echo "::error::Refusing to publish versionCode $VERSION_CODE; latest published code is $PREVIOUS_CODE."
+              exit 1
+            fi
+          fi
+          TITLE="يلا گول TV v${VERSION_NAME} (Latest)"
+          NOTES="آخر نسخة موقعة من تطبيق يلا گول TV (v${VERSION_NAME} - versionCode: ${VERSION_CODE})."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            OLD_ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-            for asset in $OLD_ASSETS; do
-              gh release delete-asset "$TAG" "$asset" --yes || true
-            done
-            gh release upload "$TAG" "$LATEST_APK" --clobber
+            gh release upload "$TAG" "$LATEST_APK" "out-apk/version.json" --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" "$LATEST_APK" \
-              --title "$TITLE" \
-              --notes "$NOTES" \
-              --latest
+            gh release create "$TAG" "$LATEST_APK" "out-apk/version.json" --title "$TITLE" --notes "$NOTES" --latest
           fi
 
-      - name: Upload APK artifact
-        continue-on-error: true
+      - name: Explain why OTA publication was skipped
+        if: steps.signing.outputs.enabled != 'true'
+        run: |
+          echo "### OTA publication skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "The APK was built for testing only. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD as repository Actions secrets to publish an installable signed update. The existing latest release was left untouched." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YallaGoal-TV-latest
-          path: out-apk/YallaGoal-TV-latest.apk
-          retention-days: 1
-          if-no-files-found: warn
+          name: YallaGoal-TV-build-${{ steps.version.outputs.name }}
+          path: out-apk/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f "${{ github.workspace }}/release.jks"

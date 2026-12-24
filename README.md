@@ -15,6 +15,10 @@
   - مشغل `iframe` معزول مع إعادة توجيه روابط YouTube عبر بروكسي `/yt-embed`.
 - **مصادر البيانات الحقيقية**: يقرأ مباشرةً من نفس ملفات JSON على GitHub وواجهات Xtream (`player_api.php`) دون أي بيانات وهمية.
 
+## نظام التحديث عبر الإنترنت (OTA)
+
+يفحص التطبيق إصدار GitHub Release تلقائياً بعد الإقلاع، ويوفر فحصاً يدوياً من الإعدادات. لا يقبل إلا APK من مستودع التلفاز نفسه، ويتحقق من البصمة SHA-256 واسم الحزمة ورقم الإصدار وشهادة التوقيع قبل عرض مثبت Android. يجب تفعيل السماح بتثبيت التطبيقات من إعدادات Android TV عند أول تحديث.
+
 ## التشغيل المحلي
 ```bash
 npm install
@@ -25,9 +29,9 @@ npm run dev
 ## تحويل المشروع إلى APK عبر GitHub Actions (Android TV)
 يحتوي المشروع الآن على كل من:
 - `.github/workflows/main.yml`: يبني واجهة React TV (`npm run build`)، ينسخ المخرجات إلى `app/src/main/assets/www/`، ثم يبني ملف APK باستخدام **Gradle 8.7** و**JDK 17** ويرفعه كـ Artifact وGitHub Release تلقائياً.
-- `app/build.gradle` و`build.gradle` و`settings.gradle` و`gradle.properties`: لإدارة الإصدار (`ygVersionCode` و`ygVersionName`) ونظام التحديث (`BuildConfig.UPDATE_REPO`) وتوقيع الـ Release (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`). في حال عدم إضافة الأسرار في GitHub Secrets، يبني الـ workflow نسخة **Debug APK** جاهزة للتثبيت مباشرةً.
-- `app/src/main/AndroidManifest.xml` و`MainActivity.java`: مهيأتان لـ **Android TV / Google TV** (`LEANBACK_LAUNCHER`، بانر التلفاز، اتجاه أفقي، تمرير أزرار الريموت `BACK` و`DPAD_CENTER` وأزرار الوسائط، و`FileProvider` لدعم تثبيت التحديثات).
+- `app/build.gradle` و`build.gradle` و`settings.gradle` و`gradle.properties`: لإدارة رقم الإصدار وتوقيع النسخة الرسمية. يجب توفير أسرار التوقيع الثابتة (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) في GitHub Actions؛ من دونها يُبنى Debug APK للاختبار فقط ولا يُستبدل إصدار OTA المنشور.
+- `app/src/main/AndroidManifest.xml` و`MainActivity.java` و`TvUpdateManager.java`: تتضمن فحص تحديث تلقائياً ويدوياً، تنزيل APK، والتحقق من SHA-256 واسم الحزمة ورقم الإصدار وشهادة التوقيع قبل فتح مثبت Android.
 
-لإصدار تحديث جديد: عدّل `ygVersionCode` و`ygVersionName` في `app/build.gradle` ثم ادفع التغييرات إلى فرع `main` (أو شغّل الـ workflow يدوياً من تبويب **Actions** على GitHub).
+لإصدار تحديث جديد: زد `ygVersionCode` و`ygVersionName` في `app/build.gradle` ثم ادفع إلى `main`. عند توفر أسرار التوقيع، ينشر الـ workflow ملف APK و`version.json` مع بصمة SHA-256 داخل Release باسم `latest`. يجب استخدام شهادة التوقيع نفسها لكل الإصدارات كي يقبل Android التحديث فوق النسخة المثبتة.
 
 > ملاحظة: بيئة المعاينة الحالية تتحقق من بناء واجهة الويب فقط (`npm run build` و`tsc --noEmit`) ولا تحتوي على Android SDK، لذلك يتم بناء ملف الـ APK فعلياً داخل GitHub Actions.

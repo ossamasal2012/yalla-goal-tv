@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Check,
   Clapperboard,
+  Download,
   History,
   LayoutGrid,
   List,
@@ -25,6 +26,7 @@ interface TvSettingsScreenProps {
   onDisplayModeChange: (m: DisplayMode) => void;
   onIntroModeChange: (m: IntroMode) => void;
   onRefreshData: () => void;
+  onCheckForUpdates: () => void;
   onClearRecents: () => void;
   onClearResume: () => void;
 }
@@ -39,6 +41,7 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
   onDisplayModeChange,
   onIntroModeChange,
   onRefreshData,
+  onCheckForUpdates,
   onClearRecents,
   onClearResume,
 }) => (
@@ -185,7 +188,7 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
     {/* Data Actions */}
     <section className="flex flex-col gap-3">
       <h2 className="text-[1.1rem] font-bold text-white">البيانات والذاكرة</h2>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 px-1">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 px-1">
         <button
           type="button"
           onClick={onRefreshData}
@@ -203,7 +206,22 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
 
         <button
           type="button"
-          onClick={onClearRecents}
+          onClick={onCheckForUpdates}
+          className="p-5 rounded-3xl bg-[var(--bg-2)] border border-[var(--line-2)] text-right flex items-center gap-3.5"
+          {...tvProps({ id: 'set-check-update', zone: 'main', group: 'set-actions' })}
+        >
+          <span className="w-11 h-11 rounded-xl bg-[var(--accent)]/16 text-[var(--accent)] grid place-items-center shrink-0">
+            <Download className="w-5 h-5" />
+          </span>
+          <div>
+            <div className="font-bold text-white text-[0.94rem]">التحقق من تحديث التطبيق</div>
+            <div className="text-[0.74rem] text-[var(--text-3)]">فحص الإصدار وتنزيل التحديث الرسمي</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={onClearRecents
           className="p-5 rounded-3xl bg-[var(--bg-2)] border border-[var(--line-2)] text-right flex items-center gap-3.5"
           {...tvProps({ id: 'set-clear-recent', zone: 'main', group: 'set-actions' })}
         >

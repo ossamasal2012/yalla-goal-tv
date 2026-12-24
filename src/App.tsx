@@ -1044,6 +1044,13 @@ export function App() {
               saveIntroMode(m);
               notify('تم تحديث مقدمة التطبيق', 'ok');
             }}
+            onCheckForUpdates={() => {
+              if (window.YallaTV?.checkForUpdates) {
+                window.YallaTV.checkForUpdates();
+              } else {
+                notify('فحص تحديث APK متاح داخل تطبيق Android TV فقط', 'warn');
+              }
+            }}
             onRefreshData={() => {
               notify('جارٍ تحديث جميع القنوات والمصادر…', 'info');
               loadAllData();
