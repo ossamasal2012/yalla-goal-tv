@@ -15,11 +15,40 @@
     />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" href="/app-icon.png" />
+    <link rel="preload" as="image" href="/intro_first.jpg" fetchpriority="high" />
     <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
     <link rel="dns-prefetch" href="https://raw.githubusercontent.com" />
     <title>يلا گول TV | Yalla Goal TV</title>
+    <style>
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0A0A0D;
+      }
+      #yg-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: #000;
+        pointer-events: none;
+      }
+      #yg-boot-splash img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    </style>
   </head>
   <body>
+    <div id="yg-boot-splash" aria-hidden="true">
+      <img src="/intro_first.jpg" alt="" fetchpriority="high" />
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
