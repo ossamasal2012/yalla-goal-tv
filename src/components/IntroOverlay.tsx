@@ -11,10 +11,6 @@ type FrameAwareVideo = HTMLVideoElement & {
   requestVideoFrameCallback?: (callback: () => void) => number;
 };
 
-const removeBootSplash = () => {
-  document.getElementById('yg-boot-splash')?.remove();
-};
-
 export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const doneRef = useRef(false);
@@ -37,36 +33,28 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
-    removeBootSplash();
     setLeaving(true);
     window.setTimeout(onFinish, 220);
   };
 
-  // Keep the original first frame visible until the WebView has actually presented
-  // a decoded video frame. This avoids exposing the empty HTML media surface.
+  // Reveal the current intro only after the WebView has a decoded frame ready.
+  // Until then, the overlay remains a plain black surface (never the retired artwork).
   const revealAfterFirstFrame = () => {
     const video = videoRef.current as FrameAwareVideo | null;
     if (!video || frameRevealScheduledRef.current) return;
     frameRevealScheduledRef.current = true;
 
-    const reveal = () => {
-      setVideoFrameVisible(true);
-      removeBootSplash();
-    };
+    const reveal = () => setVideoFrameVisible(true);
 
     if (typeof video.requestVideoFrameCallback === 'function') {
       video.requestVideoFrameCallback(reveal);
     } else {
-      // Older Android System WebView versions do not expose requestVideoFrameCallback.
+      // Compatibility fallback for Android System WebView releases without this API.
       window.requestAnimationFrame(() => window.requestAnimationFrame(reveal));
     }
   };
 
   useEffect(() => {
-    if (mode !== 'video') {
-      removeBootSplash();
-    }
-
     const fallbackTimer = window.setTimeout(finish, mode === 'classic' ? 1500 : 7500);
     const onKey = (e: KeyboardEvent) => {
       if (['Enter', 'Escape', 'Backspace', ' '].includes(e.key)) {
@@ -82,7 +70,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
       const p = v.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
-          // Keep the poster visible instead of exposing an empty media player surface.
+          // Do not expose a browser media control/player surface when playback is blocked.
           window.setTimeout(finish, 900);
         });
       }
@@ -91,7 +79,6 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
     return () => {
       window.clearTimeout(fallbackTimer);
       window.removeEventListener('keydown', onKey);
-      removeBootSplash();
       releaseVideo();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,25 +95,16 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
     >
       {mode === 'video' ? (
         <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
-          <img
-            src="/intro_first.jpg"
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className={`absolute inset-0 w-full h-full object-contain bg-black transition-opacity duration-150 ${
-              videoFrameVisible ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
           <video
             ref={videoRef}
             src="/intro.mp4"
-            poster="/intro_first.jpg"
             playsInline
             muted
             autoPlay
             controls={false}
             disablePictureInPicture
             preload="auto"
+            onLoadedData={revealAfterFirstFrame}
             onPlaying={revealAfterFirstFrame}
             onEnded={finish}
             onError={finish}
