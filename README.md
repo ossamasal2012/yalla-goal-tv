@@ -22,5 +22,12 @@ npm run dev
 ```
 يعمل على المنفذ `3000`.
 
-## ملاحظة حول APK وخصائص أندرويد الأصلية
-تم بناء هذه النسخة كتطبيق **React Web TV** لأن بيئة البناء الحالية مخصصة لتطبيقات الويب (Node.js / Vite) ولا تحتوي على Android SDK أو Gradle لتوليد ملف `.apk` أصلي. بعض الميزات الخاصة بنظام أندرويد الأصلي مثل إشعارات FCM، البث عبر Cast، التحديث الذاتي للـ APK، وعدّاد المستخدمين المباشر عبر WebSocket (الذي يتطلب ترويسة `X-YG-Secret` غير المدعومة في متصفح الويب) غير مفعّلة في نسخة الويب.
+## تحويل المشروع إلى APK عبر GitHub Actions (Android TV)
+يحتوي المشروع الآن على كل من:
+- `.github/workflows/main.yml`: يبني واجهة React TV (`npm run build`)، ينسخ المخرجات إلى `app/src/main/assets/www/`، ثم يبني ملف APK باستخدام **Gradle 8.7** و**JDK 17** ويرفعه كـ Artifact وGitHub Release تلقائياً.
+- `app/build.gradle` و`build.gradle` و`settings.gradle` و`gradle.properties`: لإدارة الإصدار (`ygVersionCode` و`ygVersionName`) ونظام التحديث (`BuildConfig.UPDATE_REPO`) وتوقيع الـ Release (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`). في حال عدم إضافة الأسرار في GitHub Secrets، يبني الـ workflow نسخة **Debug APK** جاهزة للتثبيت مباشرةً.
+- `app/src/main/AndroidManifest.xml` و`MainActivity.java`: مهيأتان لـ **Android TV / Google TV** (`LEANBACK_LAUNCHER`، بانر التلفاز، اتجاه أفقي، تمرير أزرار الريموت `BACK` و`DPAD_CENTER` وأزرار الوسائط، و`FileProvider` لدعم تثبيت التحديثات).
+
+لإصدار تحديث جديد: عدّل `ygVersionCode` و`ygVersionName` في `app/build.gradle` ثم ادفع التغييرات إلى فرع `main` (أو شغّل الـ workflow يدوياً من تبويب **Actions** على GitHub).
+
+> ملاحظة: بيئة المعاينة الحالية تتحقق من بناء واجهة الويب فقط (`npm run build` و`tsc --noEmit`) ولا تحتوي على Android SDK، لذلك يتم بناء ملف الـ APK فعلياً داخل GitHub Actions.

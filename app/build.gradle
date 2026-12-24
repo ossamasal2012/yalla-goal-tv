@@ -1,0 +1,75 @@
+apply plugin: 'com.android.application'
+
+// true افتراضياً؛ يصبح false فقط عند تمرير -PygMinify=false (خطة بديلة في main.yml إن فشل R8)
+def ygMinify = (project.findProperty('ygMinify') != 'false')
+
+// عدّل versionCode و versionName هنا لإصدار تحديث جديد عبر نظام التحديث و GitHub Actions
+def ygVersionCode = 82
+def ygVersionName = "8.2"
+
+android {
+    namespace 'com.yallagoal.app'
+    compileSdk 34
+
+    defaultConfig {
+        // لتثبيت نسخة التلفاز بجانب نسخة الهاتف غيّره إلى "com.yallagoal.tv"
+        applicationId "com.yallagoal.app"
+        minSdk 23
+        targetSdk 34
+        versionCode ygVersionCode
+        versionName ygVersionName
+
+        // دعم المعماريتين المستخدمتين في أجهزة Android TV / Google TV والهواتف
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
+        }
+
+        // متغيرات نظام التحديث (قابلة للقراءة من BuildConfig داخل كود الجافا)
+        buildConfigField "String", "UPDATE_REPO", '"ossamasal2012/otv"'
+        buildConfigField "boolean", "IS_TV_BUILD", "true"
+    }
+
+    buildFeatures {
+        buildConfig true
+        viewBinding false
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("KEYSTORE_PATH")
+            if (ksPath != null && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            debuggable true
+        }
+        release {
+            minifyEnabled ygMinify
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            def hasKeystore = signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()
+            if (hasKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
