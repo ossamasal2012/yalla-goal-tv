@@ -4,8 +4,8 @@ apply plugin: 'com.android.application'
 def ygMinify = (project.findProperty('ygMinify') != 'false')
 
 // عدّل versionCode و versionName هنا لإصدار تحديث جديد عبر نظام التحديث و GitHub Actions
-def ygVersionCode = 83
-def ygVersionName = "8.3"
+def ygVersionCode = 84
+def ygVersionName = "8.4"
 
 android {
     namespace 'com.yallagoal.app'
