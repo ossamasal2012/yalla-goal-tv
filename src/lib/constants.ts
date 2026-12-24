@@ -37,7 +37,8 @@ export const STORAGE_KEYS = {
   FAVORITES: 'yalla_favs',
   RECENT: 'yalla_recent_channels',
   DISPLAY_MODE: 'yalla_channel_display_mode',
-  INTRO_MODE: 'yalla_intro_mode',
+  // Versioned so older installs using the previous classic intro default use the video intro.
+  INTRO_MODE: 'yalla_intro_mode_v2',
   RESUME_POSITIONS: 'yalla_playback_positions',
   EXTRA_AUDIO: 'yalla_extra_audio_profiles',
   AUTH_OK: 'yg_auth_authenticated',
