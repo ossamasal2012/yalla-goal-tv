@@ -50,5 +50,5 @@ export const STORAGE_KEYS = {
   LAST_SERVER: 'yalla_tv_last_xtream_server',
 } as const;
 
-export const APP_VERSION = '8.5 TV';
+export const APP_VERSION = '8.7 TV';
 export const APP_AUTHOR = 'أُسامه';
