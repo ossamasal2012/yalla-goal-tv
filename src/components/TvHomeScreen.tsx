@@ -82,7 +82,7 @@ const TvHeroCarousel: React.FC<{
 
   if (!activeSlide) {
     return loading ? (
-      <div className="w-full h-[22rem] rounded-[2rem] bg-[var(--bg-2)] border border-[var(--line)] animate-pulse" />
+      <div className="w-full h-[22rem] rounded-[2rem] bg-[var(--bg-2)] border border-[var(--line)]" />
     ) : null;
   }
 
@@ -90,22 +90,8 @@ const TvHeroCarousel: React.FC<{
     <section
       onFocusCapture={() => setHeroFocused(true)}
       onBlurCapture={() => setHeroFocused(false)}
-      className="relative w-full h-[22rem] lg:h-[25rem] rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)] flex items-center"
+      className="relative w-full h-[21rem] lg:h-[24rem] rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[#111116] flex items-center"
     >
-      {activeSlide.image && (
-        <img
-          src={activeSlide.image}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
-        />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/88 to-[#0A0A0D]/45 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0D] via-transparent to-[#0A0A0D]/35 pointer-events-none" />
-
       <div className="relative z-10 w-full p-8 lg:p-11 flex items-center justify-between gap-10">
         <div className="flex-1 min-w-0 max-w-2xl flex flex-col items-start gap-4">
           <span
@@ -133,7 +119,7 @@ const TvHeroCarousel: React.FC<{
             <button
               type="button"
               onClick={activeSlide.onPrimary}
-              className="inline-flex items-center gap-2.5 h-13 px-8 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] font-extrabold text-[0.98rem] shadow-lg"
+              className="inline-flex items-center gap-2.5 h-13 px-8 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] font-extrabold text-[0.98rem]"
               {...tvProps({ id: 'hero-primary', zone: 'main', group: 'hero-actions', prefer: true })}
             >
               <Play className="w-5 h-5 fill-current" />
@@ -179,7 +165,7 @@ const TvHeroCarousel: React.FC<{
               {slides.map((sl, i) => (
                 <span
                   key={sl.id}
-                  className={`h-1.5 rounded-full transition-all duration-200 ${
+                  className={`h-1.5 rounded-full ${
                     i === heroIdx ? 'w-8 bg-[var(--accent)]' : 'w-2 bg-white/30'
                   }`}
                 />
@@ -190,7 +176,7 @@ const TvHeroCarousel: React.FC<{
 
         <div className="hidden md:flex shrink-0 items-center justify-center">
           {activeSlide.isPoster && activeSlide.image ? (
-            <div className="w-[12.5rem] lg:w-[14rem] aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[var(--bg-2)]">
+            <div className="w-[12.5rem] lg:w-[14rem] aspect-[2/3] rounded-2xl overflow-hidden border border-[var(--line-2)] bg-[var(--bg-2)]">
               <img
                 src={activeSlide.image}
                 alt={activeSlide.title}
@@ -201,11 +187,11 @@ const TvHeroCarousel: React.FC<{
             </div>
           ) : (
             <div
-              className={`w-[17rem] lg:w-[20rem] aspect-video rounded-3xl grid place-items-center shadow-2xl border border-white/15 ${kitClass(
+              className={`w-[17rem] lg:w-[20rem] aspect-video rounded-3xl grid place-items-center border border-[var(--line-2)] ${kitClass(
                 activeSlide.fallbackName
               )}`}
             >
-              <div className="w-28 h-28 rounded-2xl bg-white p-2.5 grid place-items-center shadow-xl">
+              <div className="w-28 h-28 rounded-2xl bg-white p-2.5 grid place-items-center">
                 {activeSlide.image ? (
                   <img
                     src={activeSlide.image}
@@ -251,15 +237,15 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
     [channels, quran, poems, radio, favorites]
   );
 
-  const topFilms = useMemo(
-    () => [...films].filter((f) => f.rate > 0).sort((a, b) => b.rate - a.rate).slice(0, 10),
-    [films]
-  );
+  const topFilms = useMemo(() => {
+    if (!films.length) return [];
+    return films.filter((f) => f.rate > 0).sort((a, b) => b.rate - a.rate).slice(0, 10);
+  }, [films]);
 
-  const topSeries = useMemo(
-    () => [...series].filter((s) => s.rate > 0).sort((a, b) => b.rate - a.rate).slice(0, 10),
-    [series]
-  );
+  const topSeries = useMemo(() => {
+    if (!series.length) return [];
+    return series.filter((s) => s.rate > 0).sort((a, b) => b.rate - a.rate).slice(0, 10);
+  }, [series]);
 
   const heroSlides = useMemo<HeroSlide[]>(() => {
     const slides: HeroSlide[] = [];
@@ -342,35 +328,35 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
       title: 'القنوات المباشرة',
       count: `${channels.length} قناة`,
       icon: <Tv className="w-6 h-6" />,
-      gradient: 'from-[#FF7A1A]/28 to-[#18181F]',
+      gradient: 'bg-[#25170E]',
     },
     {
       id: 'films',
       title: 'الأفلام',
       count: films.length ? `${films.length} فيلم` : 'تصفح الآن',
       icon: <Clapperboard className="w-6 h-6" />,
-      gradient: 'from-[#D93C52]/28 to-[#18181F]',
+      gradient: 'bg-[#251218]',
     },
     {
       id: 'series',
       title: 'المسلسلات',
       count: series.length ? `${series.length} مسلسل` : 'تصفح الآن',
       icon: <Tv2 className="w-6 h-6" />,
-      gradient: 'from-[#8A5CF0]/28 to-[#18181F]',
+      gradient: 'bg-[#1C162B]',
     },
     {
       id: 'xtream',
       title: 'Xtream',
       count: `${xtreamCount} سيرفر`,
       icon: <SatelliteDish className="w-6 h-6" />,
-      gradient: 'from-[#2D6BF0]/28 to-[#18181F]',
+      gradient: 'bg-[#121D33]',
     },
     {
       id: 'quran',
       title: 'القرآن الكريم',
       count: `${quran.length} إذاعة`,
       icon: <BookOpenText className="w-6 h-6 text-[#F6D98A]" />,
-      gradient: 'from-[#0F5C45] to-[#083A2C]',
+      gradient: 'bg-[#0B4635]',
       gold: true,
     },
     {
@@ -378,14 +364,14 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
       title: 'القصائد الحسينية',
       count: `${poems.length} مقطع`,
       icon: <Mic2 className="w-6 h-6" />,
-      gradient: 'from-[#C8449E]/24 to-[#18181F]',
+      gradient: 'bg-[#261221]',
     },
     {
       id: 'radio',
       title: 'الراديو',
       count: `${radio.length} محطة`,
       icon: <Radio className="w-6 h-6" />,
-      gradient: 'from-[#0FA3B7]/26 to-[#18181F]',
+      gradient: 'bg-[#0D252C]',
     },
   ];
 
@@ -394,7 +380,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
     channels.forEach((c) => {
       const cat = c.category || 'عام';
       const arr = map.get(cat) || [];
-      if (arr.length < 14) arr.push(c);
+      if (arr.length < 10) arr.push(c);
       map.set(cat, arr);
     });
     return Array.from(map.entries()).slice(0, 3);
@@ -421,7 +407,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
               key={sec.id}
               type="button"
               onClick={() => onNavigate(sec.id)}
-              className={`shrink-0 w-[12.2rem] rounded-2xl p-4 bg-gradient-to-br ${sec.gradient} border ${
+              className={`tv-card-contain shrink-0 w-[12.2rem] rounded-2xl p-4 ${sec.gradient} border ${
                 sec.gold ? 'border-[#F6D98A]/35 tv-focus-gold' : 'border-[var(--line-2)]'
               } text-right flex flex-col gap-3`}
               {...tvProps({ id: `sec-${sec.id}`, zone: 'main', group: 'home-sections' })}
@@ -450,7 +436,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
             icon={<History className="w-5 h-5" />}
           />
           <div data-tv-rail="true" className="flex gap-4 overflow-x-auto no-scrollbar py-2 px-1">
-            {recents.slice(0, 12).map((r) => {
+            {recents.slice(0, 10).map((r) => {
               const ch: Channel = {
                 id: r.id,
                 name: r.name,
@@ -486,7 +472,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
             onAction={() => onNavigate('favorites')}
           />
           <div data-tv-rail="true" className="flex gap-4 overflow-x-auto no-scrollbar py-2 px-1">
-            {favChannels.slice(0, 14).map((ch) => (
+            {favChannels.slice(0, 10).map((ch) => (
               <TvChannelCard
                 key={`fav-${ch.id}`}
                 id={`home-fav-${ch.id}`}
@@ -573,7 +559,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
             onAction={() => onNavigate('films')}
           />
           <div data-tv-rail="true" className="flex gap-4 overflow-x-auto no-scrollbar py-2 px-1">
-            {films.slice(0, 14).map((item) => (
+            {films.slice(0, 10).map((item) => (
               <TvPosterCard
                 key={`lat-${item.id}`}
                 id={`home-film-${item.id}`}
@@ -629,7 +615,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
             onAction={() => onNavigate('quran')}
           />
           <div data-tv-rail="true" className="flex gap-4 overflow-x-auto no-scrollbar py-2 px-1">
-            {quran.slice(0, 12).map((ch) => (
+            {quran.slice(0, 10).map((ch) => (
               <TvQuranCard
                 key={ch.id}
                 id={`home-quran-${ch.id}`}

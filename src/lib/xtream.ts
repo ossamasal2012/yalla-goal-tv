@@ -23,6 +23,13 @@ import {
 
 const apiCache = new Map<string, { ts: number; data: unknown }>();
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 16;
+const MAX_CACHED_ARRAY_LEN = 250;
+const MAX_CATALOG_PER_SERVER = 800;
+
+export function clearXtreamApiCache(): void {
+  apiCache.clear();
+}
 
 function normalizeHost(host: string): string {
   let h = (host || '').trim().replace(/\/+$/, '');
@@ -242,7 +249,15 @@ async function xtreamFetch<T>(
     window.clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = (await res.json()) as T;
-    apiCache.set(url, { ts: Date.now(), data: json });
+    // Never retain massive raw catalog arrays (vod/series/live) in RAM cache on TV boxes
+    const tooLarge = Array.isArray(json) && json.length > MAX_CACHED_ARRAY_LEN;
+    if (!tooLarge) {
+      if (apiCache.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = apiCache.keys().next().value;
+        if (oldestKey !== undefined) apiCache.delete(oldestKey);
+      }
+      apiCache.set(url, { ts: Date.now(), data: json });
+    }
     return json;
   } catch (err) {
     window.clearTimeout(timer);
@@ -352,7 +367,11 @@ export async function fetchXtreamMediaCatalog(
   kind: 'films' | 'series'
 ): Promise<XtreamUnifiedMediaItem[]> {
   const streams = await fetchXtreamStreams(server, kind === 'films' ? 'movie' : 'series');
-  return streams.map((st) => ({
+  const limited =
+    streams.length > MAX_CATALOG_PER_SERVER
+      ? streams.slice(0, MAX_CATALOG_PER_SERVER)
+      : streams;
+  return limited.map((st) => ({
     kind,
     source: 'xtream',
     id: `xt-${server.id}-${kind}-${st.id}`,

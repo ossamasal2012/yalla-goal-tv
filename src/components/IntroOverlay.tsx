@@ -12,15 +12,28 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
   const doneRef = useRef(false);
   const [leaving, setLeaving] = useState(false);
 
+  const releaseVideo = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    try {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    } catch {
+      // ignore
+    }
+  };
+
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
+    releaseVideo();
     setLeaving(true);
-    window.setTimeout(onFinish, 320);
+    window.setTimeout(onFinish, 220);
   };
 
   useEffect(() => {
-    const fallbackTimer = window.setTimeout(finish, mode === 'classic' ? 1700 : 7500);
+    const fallbackTimer = window.setTimeout(finish, mode === 'classic' ? 1500 : 7500);
     const onKey = (e: KeyboardEvent) => {
       if (['Enter', 'Escape', 'Backspace', ' '].includes(e.key)) {
         e.preventDefault();
@@ -43,6 +56,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
     return () => {
       window.clearTimeout(fallbackTimer);
       window.removeEventListener('keydown', onKey);
+      releaseVideo();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);

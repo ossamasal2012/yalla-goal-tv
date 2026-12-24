@@ -23,16 +23,14 @@ let lastMouseY = -1;
 function isQuickVisible(el: HTMLElement | null): boolean {
   if (!el || !el.isConnected) return false;
   if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.offsetWidth > 1 && el.offsetHeight > 1) return true;
   const r = el.getBoundingClientRect();
   return r.width > 1 && r.height > 1;
 }
 
 function isScopeVisible(el: HTMLElement): boolean {
   if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
-  if (el.offsetParent === null) {
-    const pos = window.getComputedStyle(el).position;
-    if (pos !== 'fixed' && pos !== 'sticky') return false;
-  }
+  if (el.offsetWidth > 1 && el.offsetHeight > 1) return true;
   const style = window.getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
     return false;
@@ -92,8 +90,8 @@ function isMainZone(el: HTMLElement): boolean {
  * Single-container, non-conflicting scroll helper for TV rails and vertical pages.
  * Never calls scrollIntoView() + scrollTo() together (which caused fighting/jump-back-up bugs).
  */
-function scrollElementIntoViewClean(el: HTMLElement, fast: boolean): void {
-  const behavior: ScrollBehavior = fast ? 'auto' : 'smooth';
+function scrollElementIntoViewClean(el: HTMLElement, _fast: boolean): void {
+  const behavior: ScrollBehavior = 'auto';
 
   // 1. Horizontal rail scroll (RTL-safe: relies strictly on bounding rects)
   const rail = el.closest<HTMLElement>('[data-tv-rail="true"]');
@@ -145,12 +143,13 @@ function setVisualFocus(el: HTMLElement | null, scroll = true): void {
 
   // Remember focus inside its scope (NEVER overwrite app-shell memory with a sidebar item
   // so reopening screens or closing players never pops open the sidebar!)
-  const scope = getActiveScope();
   const tvId = el.dataset.tvId;
   const zone = el.dataset.tvZone;
   if (tvId) {
-    if (scope && !(getScopeKey(scope) === 'app-shell' && zone === 'sidebar')) {
-      lastFocusMemory.set(`scope:${getScopeKey(scope)}`, tvId);
+    const scopeEl = el.closest<HTMLElement>(SCOPE_SELECTOR);
+    const scopeKey = scopeEl ? scopeEl.dataset.tvScope || 'root' : 'root';
+    if (!(scopeKey === 'app-shell' && zone === 'sidebar')) {
+      lastFocusMemory.set(`scope:${scopeKey}`, tvId);
     }
     if (zone) lastFocusMemory.set(`zone:${zone}`, tvId);
   }

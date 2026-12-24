@@ -31,7 +31,7 @@ interface TvChannelListScreenProps {
   onToggleFavorite: (name: string) => void;
 }
 
-const PAGE_SIZE = 48;
+const PAGE_SIZE = 30;
 
 export const TvChannelListScreen: React.FC<TvChannelListScreenProps> = ({
   title,

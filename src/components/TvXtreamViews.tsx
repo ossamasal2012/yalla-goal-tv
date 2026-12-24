@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   Clapperboard,
   ExternalLink,
   Folder,
@@ -10,11 +9,8 @@ import {
   Star,
   Tv,
   Tv2,
-  Users,
-  XCircle,
 } from 'lucide-react';
 import type {
-  XtreamAccountInfo,
   XtreamCategory,
   XtreamContentKind,
   XtreamEpisode,
@@ -25,7 +21,6 @@ import type {
 } from '../types';
 import {
   buildXtreamStreamUrl,
-  fetchXtreamAccount,
   fetchXtreamCategories,
   fetchXtreamSeriesInfo,
   fetchXtreamStreams,
@@ -36,7 +31,7 @@ import { YT_EMBED_PROXY } from '../lib/constants';
 import { tvProps } from '../lib/spatialNav';
 import { TvChannelCard, TvEmptyState, TvPosterCard, TvSkeletonRail } from './Cards';
 
-const PAGE_SIZE = 48;
+const PAGE_SIZE = 30;
 
 /* ===== 1. Xtream Servers List ===== */
 export const TvXtreamListScreen: React.FC<{
@@ -81,8 +76,7 @@ export const TvXtreamListScreen: React.FC<{
               </span>
             </div>
             <div>
-              <div className="text-[1.1rem] font-bold text-white truncate">{srv.name}</div>
-              <div className="text-[0.78rem] text-[var(--text-3)] truncate mt-0.5">{srv.host}</div>
+              <div className="text-[1.1rem] font-bold text-white truncate">سيرفر {idx + 1}</div>
             </div>
           </button>
         ))}
@@ -94,60 +88,36 @@ export const TvXtreamListScreen: React.FC<{
 /* ===== 2. Xtream Server Home ===== */
 export const TvXtreamServerScreen: React.FC<{
   server: XtreamServer;
+  serverNumber?: number;
   onBack: () => void;
   onOpenKind: (kind: XtreamContentKind) => void;
-}> = ({ server, onBack, onOpenKind }) => {
-  const [account, setAccount] = useState<XtreamAccountInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError('');
-    fetchXtreamAccount(server)
-      .then((info) => {
-        if (alive) setAccount(info);
-      })
-      .catch((err) => {
-        if (alive) setError(err instanceof Error ? err.message : 'تعذر الاتصال بالسيرفر');
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [server]);
-
-  const isActive = account?.status.toLowerCase() === 'active';
-
-  const tiles: Array<{ kind: XtreamContentKind; title: string; desc: string; icon: React.ReactNode; color: string }> = [
+}> = ({ serverNumber, onBack, onOpenKind }) => {
+  const tiles: Array<{ kind: XtreamContentKind; title: string; desc: string; icon: React.ReactNode; bg: string }> = [
     {
       kind: 'live',
       title: 'القنوات المباشرة',
       desc: 'تصفح جميع باقات البث المباشر',
       icon: <Tv className="w-8 h-8" />,
-      color: 'from-[#FF7A1A]/30 to-[#18181F]',
+      bg: 'bg-[#2A190E]',
     },
     {
       kind: 'movie',
       title: 'الأفلام (VOD)',
       desc: 'أحدث الأفلام العربية والأجنبية',
       icon: <Clapperboard className="w-8 h-8" />,
-      color: 'from-[#D93C52]/30 to-[#18181F]',
+      bg: 'bg-[#281219]',
     },
     {
       kind: 'series',
       title: 'المسلسلات',
       desc: 'مواسم وحلقات مرتّبة وجاهزة للمشاهدة',
       icon: <Tv2 className="w-8 h-8" />,
-      color: 'from-[#8A5CF0]/30 to-[#18181F]',
+      bg: 'bg-[#1D162C]',
     },
   ];
 
   return (
-    <div className="flex flex-col gap-6 pb-14 anim-tv-in">
+    <div className="flex flex-col gap-6 pb-14">
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -158,56 +128,11 @@ export const TvXtreamServerScreen: React.FC<{
           <ArrowRight className="w-5 h-5" />
         </button>
         <div>
-          <h1 className="font-display text-3xl text-white">{server.name}</h1>
-          <p className="text-[0.82rem] text-[var(--text-3)]">{server.host}</p>
+          <h1 className="font-display text-3xl text-white">
+            {serverNumber ? `سيرفر ${serverNumber}` : 'سيرفر Xtream'}
+          </h1>
+          <p className="text-[0.84rem] text-[var(--text-3)]">اختر القسم للمشاهدة</p>
         </div>
-      </div>
-
-      {/* Account Status Banner */}
-      <div
-        className={`rounded-3xl p-5 border flex flex-wrap items-center justify-between gap-4 ${
-          error
-            ? 'bg-[var(--bad)]/12 border-[var(--bad)]/40'
-            : isActive
-            ? 'bg-[var(--ok)]/10 border-[var(--ok)]/35'
-            : 'bg-[var(--bg-2)] border-[var(--line-2)]'
-        }`}
-      >
-        {loading ? (
-          <div className="text-[0.9rem] text-[var(--text-2)] font-bold">جارٍ التحقق من حالة السيرفر…</div>
-        ) : error ? (
-          <div className="flex items-center gap-3 text-[var(--bad)] font-bold">
-            <XCircle className="w-6 h-6" />
-            <span>{error}</span>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-3">
-              {isActive ? (
-                <CheckCircle2 className="w-6 h-6 text-[var(--ok)]" />
-              ) : (
-                <XCircle className="w-6 h-6 text-[var(--warn)]" />
-              )}
-              <div>
-                <div className="font-bold text-white text-[1rem]">
-                  الحالة: {isActive ? 'نشط' : account?.status}{' '}
-                  {account?.isTrial && <span className="text-[var(--warn)]">(تجريبي)</span>}
-                </div>
-                <div className="text-[0.8rem] text-[var(--text-2)]">
-                  {account?.expDate ? `ينتهي في: ${account.expDate}` : 'صلاحية مفتوحة / غير محددة'}
-                </div>
-              </div>
-            </div>
-            {account && account.maxCons > 0 && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black/30 text-[0.84rem] font-bold text-white">
-                <Users className="w-4 h-4 text-[var(--accent)]" />
-                <span>
-                  المتصلون: {account.activeCons} / {account.maxCons}
-                </span>
-              </div>
-            )}
-          </>
-        )}
       </div>
 
       {/* 3 Big TV Content Folders */}
@@ -217,10 +142,10 @@ export const TvXtreamServerScreen: React.FC<{
             key={t.kind}
             type="button"
             onClick={() => onOpenKind(t.kind)}
-            className={`rounded-3xl p-7 bg-gradient-to-br ${t.color} border border-[var(--line-2)] text-right flex flex-col gap-5 min-h-[12rem] justify-between`}
+            className={`tv-card-contain rounded-3xl p-7 ${t.bg} border border-[var(--line-2)] text-right flex flex-col gap-5 min-h-[12rem] justify-between`}
             {...tvProps({ id: `xt-tile-${t.kind}`, zone: 'main', group: 'xt-tiles', prefer: idx === 0 })}
           >
-            <span className="w-15 h-15 rounded-2xl bg-black/30 grid place-items-center text-white">
+            <span className="w-15 h-15 rounded-2xl bg-black/35 grid place-items-center text-white">
               {t.icon}
             </span>
             <div>
@@ -279,7 +204,7 @@ export const TvXtreamCategoriesScreen: React.FC<{
         </button>
         <div>
           <h1 className="font-display text-3xl text-white">{label}</h1>
-          <p className="text-[0.84rem] text-[var(--text-3)]">{server.name}</p>
+          <p className="text-[0.84rem] text-[var(--text-3)]">{cats.length ? `${cats.length} تصنيف` : 'التصنيفات'}</p>
         </div>
       </div>
 
@@ -371,9 +296,7 @@ export const TvXtreamContentScreen: React.FC<{
         </button>
         <div>
           <h1 className="font-display text-3xl text-white">{categoryName}</h1>
-          <p className="text-[0.84rem] text-[var(--text-3)]">
-            {server.name} • {items.length} عنصر
-          </p>
+          <p className="text-[0.84rem] text-[var(--text-3)]">{items.length} عنصر</p>
         </div>
       </div>
 
@@ -472,7 +395,6 @@ export const TvXtreamVodDetailScreen: React.FC<{
 
   const title = info?.name || name;
   const poster = info?.poster || icon;
-  const backdrop = info?.backdrop || poster;
   const ext = info?.containerExtension || extension || 'mp4';
   const streamUrl = buildXtreamStreamUrl(server, 'movie', streamId, ext);
   const rating = info?.rating || rate || 0;
@@ -484,24 +406,11 @@ export const TvXtreamVodDetailScreen: React.FC<{
 
   return (
     <div className="flex flex-col gap-6 pb-14 anim-tv-in">
-      <div className="relative rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)]">
-        {backdrop && (
-          <img
-            src={backdrop}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/88 to-[#0A0A0D]/52 pointer-events-none" />
-
-        <div className="relative z-10 p-8 lg:p-10 flex flex-col md:flex-row gap-8 items-start">
-          <div className="w-44 lg:w-56 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-white/15 shadow-2xl grid place-items-center">
+      <div className="rounded-[2rem] border border-[var(--line-2)] bg-[var(--bg-1)]">
+        <div className="p-8 lg:p-10 flex flex-col md:flex-row gap-8 items-start">
+          <div className="w-44 lg:w-56 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-[var(--line-2)] grid place-items-center">
             {poster ? (
-              <img src={poster} alt={title} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              <img src={poster} alt={title} decoding="async" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
             ) : (
               <Clapperboard className="w-12 h-12 text-[var(--text-4)]" />
             )}
@@ -533,7 +442,7 @@ export const TvXtreamVodDetailScreen: React.FC<{
             </div>
 
             {loading ? (
-              <div className="h-16 w-full max-w-xl rounded-xl bg-white/5 animate-pulse" />
+              <div className="h-16 w-full max-w-xl rounded-xl bg-white/5" />
             ) : info?.plot ? (
               <p className="text-[0.96rem] text-[var(--text-2)] leading-relaxed max-w-2xl">
                 {info.plot}
@@ -624,30 +533,16 @@ export const TvXtreamSeriesDetailScreen: React.FC<{
 
   const title = info?.name || name;
   const poster = info?.poster || icon;
-  const backdrop = info?.backdrop || poster;
   const rating = info?.rating || rate || 0;
   const activeSeason = info?.seasons[seasonIdx];
 
   return (
     <div className="flex flex-col gap-6 pb-14 anim-tv-in">
-      <div className="relative rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)]">
-        {backdrop && (
-          <img
-            src={backdrop}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/88 to-[#0A0A0D]/52 pointer-events-none" />
-
-        <div className="relative z-10 p-8 lg:p-10 flex flex-col md:flex-row gap-8 items-start">
-          <div className="w-40 lg:w-52 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-white/15 shadow-2xl grid place-items-center">
+      <div className="rounded-[2rem] border border-[var(--line-2)] bg-[var(--bg-1)]">
+        <div className="p-8 lg:p-10 flex flex-col md:flex-row gap-8 items-start">
+          <div className="w-40 lg:w-52 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-[var(--line-2)] grid place-items-center">
             {poster ? (
-              <img src={poster} alt={title} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              <img src={poster} alt={title} decoding="async" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
             ) : (
               <Tv2 className="w-12 h-12 text-[var(--text-4)]" />
             )}

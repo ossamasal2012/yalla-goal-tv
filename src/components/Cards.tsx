@@ -220,20 +220,14 @@ export const TvPosterCard: React.FC<TvPosterCardProps> = React.memo(({
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-3 bg-gradient-to-br from-[#1e1e29] to-[#111118] text-[var(--text-3)]">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-3 bg-[#181822] text-[var(--text-3)]">
             <Clapperboard className="w-9 h-9 opacity-60" />
             <span className="text-[0.72rem] text-center line-clamp-2 font-bold">{title}</span>
           </div>
         )}
 
-        {/* Gradient scrim */}
-        <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
-
         {rank !== undefined && (
-          <span
-            className="absolute bottom-1 right-2 font-display text-[3rem] leading-none text-white [text-shadow:0_4px_12px_rgba(0,0,0,0.9)]"
-            style={{ WebkitTextStroke: '1.5px rgba(255,122,26,0.7)' }}
-          >
+          <span className="absolute bottom-2 right-2 px-2.5 py-0.5 rounded-lg bg-[#0A0A0D] border border-[var(--accent)] font-display text-[1.8rem] leading-none text-white">
             {rank}
           </span>
         )}
@@ -360,7 +354,7 @@ export const TvSkeletonRail: React.FC<{ count?: number; poster?: boolean }> = ({
     {Array.from({ length: count }).map((_, i) => (
       <div
         key={i}
-        className={`shrink-0 rounded-2xl bg-[var(--bg-2)] border border-[var(--line)] animate-pulse ${
+        className={`shrink-0 rounded-2xl bg-[var(--bg-2)] border border-[var(--line)] ${
           poster ? 'w-[11.2rem] aspect-[2/3]' : 'w-[14.5rem] h-[11.5rem]'
         }`}
       />

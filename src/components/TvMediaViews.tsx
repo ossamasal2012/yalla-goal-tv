@@ -19,7 +19,7 @@ import { normalizeArabic } from '../lib/utils';
 import { tvProps } from '../lib/spatialNav';
 import { TvEmptyState, TvPosterCard, TvSkeletonRail } from './Cards';
 
-const PAGE_SIZE = 48;
+const PAGE_SIZE = 30;
 
 export const TvMediaListScreen: React.FC<{
   kind: 'films' | 'series';

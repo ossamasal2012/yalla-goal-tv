@@ -82,9 +82,9 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
   return (
     <aside
       aria-label="التنقل الرئيسي للتلفاز"
-      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-between py-3.5 border-l border-[var(--line)] transition-[width,background-color] duration-140 ease-out ${
+      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-between py-3.5 border-l border-[var(--line)] ${
         expanded
-          ? 'w-[var(--rail-expanded)] bg-[#0E0E14] shadow-[-12px_0_32px_rgba(0,0,0,0.65)]'
+          ? 'w-[var(--rail-expanded)] bg-[#0E0E14]'
           : 'w-[var(--rail-collapsed)] bg-[#0C0C10]'
       }`}
     >
@@ -93,7 +93,7 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
         <img
           src="/app-icon.png"
           alt="يلا گول"
-          className="w-10 h-10 rounded-xl object-cover shrink-0 shadow-lg ring-1 ring-white/15 bg-white"
+          className="w-10 h-10 rounded-xl object-cover shrink-0 bg-white"
         />
         {expanded && (
           <div className="min-w-0">

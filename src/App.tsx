@@ -31,7 +31,7 @@ import {
   normalizeChannelsJson,
   resolveStreamUrl,
 } from './lib/utils';
-import { fetchXtreamMediaCatalog, mergeXtreamRegistry } from './lib/xtream';
+import { clearXtreamApiCache, fetchXtreamMediaCatalog, mergeXtreamRegistry } from './lib/xtream';
 import {
   blurFocus,
   ensureFocus,
@@ -151,7 +151,7 @@ export function App() {
     }, 3200);
   }, []);
 
-  // Load Media Catalogs from Xtream servers (max 2 concurrent)
+  // Load Media Catalogs from Xtream servers lazily (1 sequential worker to keep TV box CPU/RAM responsive)
   const loadXtreamCatalog = useCallback(
     async (kind: 'films' | 'series', servers: XtreamServer[], serverIds: string[]) => {
       if (!serverIds.length) {
@@ -171,37 +171,48 @@ export function App() {
         .map((id) => servers.find((s) => s.id === id))
         .filter((s): s is XtreamServer => Boolean(s));
 
+      const MAX_TOTAL_MERGED = 1500;
       const results: MediaCatalogItem[] = [];
       let failed = 0;
-      const queue = [...targets];
 
-      const worker = async () => {
-        while (queue.length) {
-          const srv = queue.shift()!;
-          try {
-            const list = await fetchXtreamMediaCatalog(srv, kind);
-            results.push(...list);
-            if (kind === 'films') setXtreamFilms([...results]);
-            else setXtreamSeries([...results]);
-          } catch {
-            failed += 1;
-            if (kind === 'films') setFailedFilmServers(failed);
-            else setFailedSeriesServers(failed);
+      for (let i = 0; i < targets.length; i++) {
+        if (results.length >= MAX_TOTAL_MERGED) break;
+        const srv = targets[i];
+        try {
+          const list = await fetchXtreamMediaCatalog(srv, kind);
+          const room = MAX_TOTAL_MERGED - results.length;
+          if (room > 0) {
+            results.push(...(list.length > room ? list.slice(0, room) : list));
           }
+        } catch {
+          failed += 1;
         }
-      };
+        // Yield briefly between servers so D-pad input stays responsive on budget TV boxes
+        if (i < targets.length - 1) {
+          await new Promise((r) => window.setTimeout(r, 80));
+        }
+      }
 
-      await Promise.all([worker(), worker()]);
-      if (kind === 'films') setLoadingFilms(false);
-      else setLoadingSeries(false);
+      if (kind === 'films') {
+        setXtreamFilms(results);
+        setFailedFilmServers(failed);
+        setLoadingFilms(false);
+      } else {
+        setXtreamSeries(results);
+        setFailedSeriesServers(failed);
+        setLoadingSeries(false);
+      }
     },
     []
   );
 
-  // Load All Remote JSON Sources
+  // Load All Lightweight Remote JSON Sources (defer heavy Xtream VOD/Series until user opens them)
   const loadAllData = useCallback(async () => {
     setLoadingBase(true);
+    clearXtreamApiCache();
     mediaLoadedRef.current = { films: false, series: false };
+    setXtreamFilms([]);
+    setXtreamSeries([]);
     try {
       const [chRes, qRes, pRes, rRes, xtRes, fRes, sRes] = await Promise.allSettled([
         fetchJsonRobust(MAIN_CHANNELS_URL),
@@ -247,23 +258,32 @@ export function App() {
       setSeriesServerIds(merged.seriesServerIds);
       setDirectFilms(merged.directFilms);
       setDirectSeries(merged.directSeries);
-
-      // Start loading Films & Series catalogs in the background
-      loadXtreamCatalog('films', merged.servers, merged.filmServerIds);
-      loadXtreamCatalog('series', merged.servers, merged.seriesServerIds);
-      mediaLoadedRef.current = { films: true, series: true };
     } catch {
       notify('تعذر تحميل بعض المصادر — يرجى التحقق من الاتصال', 'bad');
     } finally {
       setLoadingBase(false);
     }
-  }, [loadXtreamCatalog, notify]);
+  }, [notify]);
 
   useEffect(() => {
     if (unlocked) {
       loadAllData();
     }
   }, [unlocked, loadAllData]);
+
+  // Lazy-load heavy Xtream catalogs only when the user actually navigates to Films, Series, or Search
+  useEffect(() => {
+    if (!unlocked || loadingBase) return;
+    const scr = currentRoute.screen;
+    if ((scr === 'films' || scr === 'search') && !mediaLoadedRef.current.films && filmServerIds.length > 0) {
+      mediaLoadedRef.current.films = true;
+      loadXtreamCatalog('films', xtreamServers, filmServerIds);
+    }
+    if ((scr === 'series' || scr === 'search') && !mediaLoadedRef.current.series && seriesServerIds.length > 0) {
+      mediaLoadedRef.current.series = true;
+      loadXtreamCatalog('series', xtreamServers, seriesServerIds);
+    }
+  }, [unlocked, loadingBase, currentRoute.screen, xtreamServers, filmServerIds, seriesServerIds, loadXtreamCatalog]);
 
   // Merged media catalogs (direct items first!)
   const films = useMemo<MediaCatalogItem[]>(
@@ -877,11 +897,13 @@ export function App() {
         );
 
       case 'xtream-server': {
-        const srv = findServer(currentRoute.serverId);
+        const srvIdx = xtreamServers.findIndex((s) => s.id === currentRoute.serverId);
+        const srv = srvIdx >= 0 ? xtreamServers[srvIdx] : undefined;
         if (!srv) return null;
         return (
           <TvXtreamServerScreen
             server={srv}
+            serverNumber={srvIdx + 1}
             onBack={() => popRoute()}
             onOpenKind={(kind) =>
               pushRoute({ screen: 'xtream-categories', serverId: srv.id, kind })
@@ -1080,8 +1102,8 @@ export function App() {
             </div>
           </main>
 
-          {/* Subtle TV Remote Control Legend Bar */}
-          <div className="fixed bottom-0 left-0 right-[var(--rail-collapsed)] z-30 pointer-events-none px-8 py-2 bg-gradient-to-t from-[#0A0A0D] via-[#0A0A0D]/80 to-transparent flex items-center justify-end gap-5 text-[0.72rem] text-[var(--text-3)] font-bold">
+          {/* Subtle Solid OLED TV Remote Control Legend Bar */}
+          <div className="fixed bottom-0 left-0 right-[var(--rail-collapsed)] z-30 pointer-events-none px-8 py-2 bg-[#0A0A0D] border-t border-[var(--line)] flex items-center justify-end gap-5 text-[0.72rem] text-[var(--text-3)] font-bold">
             <span className="inline-flex items-center gap-1.5">
               <kbd className="px-2 py-0.5 rounded bg-[var(--bg-3)] text-white border border-[var(--line-2)]">OK</kbd>
               اختيار

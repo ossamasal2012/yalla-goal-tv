@@ -28,7 +28,7 @@ export const TvServerChooserModal: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-label="اختر السيرفر"
-        className="w-full max-w-2xl rounded-[2rem] bg-[var(--bg-2)] border border-[var(--line-2)] shadow-2xl p-7 flex flex-col gap-5 max-h-[85vh]"
+        className="w-full max-w-2xl rounded-[2rem] bg-[var(--bg-2)] border border-[var(--line-2)] p-7 flex flex-col gap-5 max-h-[85vh]"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -119,7 +119,7 @@ export const TvToastHost: React.FC<{ toasts: ToastItem[] }> = ({ toasts }) => (
         key={t.id}
         role="status"
         aria-live="polite"
-        className={`px-6 py-3 rounded-full text-[0.9rem] font-bold shadow-xl border ${
+        className={`px-6 py-3 rounded-full text-[0.9rem] font-bold border ${
           t.tone === 'bad'
             ? 'bg-[var(--bad)]/25 border-[var(--bad)]/60 text-white'
             : t.tone === 'ok'

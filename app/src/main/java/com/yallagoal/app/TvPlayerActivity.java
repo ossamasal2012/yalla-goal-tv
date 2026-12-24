@@ -51,6 +51,7 @@ import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -1389,7 +1390,14 @@ public class TvPlayerActivity extends AppCompatActivity {
         OkHttpDataSource.Factory dsFactory = new OkHttpDataSource.Factory(okHttpClient)
                 .setUserAgent("YallaGoalTV/" + BuildConfig.VERSION_NAME + " ExoPlayer");
 
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(10_000, 22_000, 1_500, 3_000)
+                .setTargetBufferBytes(16 * 1024 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build();
+
         player = new ExoPlayer.Builder(this)
+                .setLoadControl(loadControl)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(dsFactory))
                 .build();
 
@@ -1441,7 +1449,13 @@ public class TvPlayerActivity extends AppCompatActivity {
         if (extraPlayer == null) {
             OkHttpDataSource.Factory dsFactory = new OkHttpDataSource.Factory(okHttpClient)
                     .setUserAgent("YallaGoalTV/" + BuildConfig.VERSION_NAME + " ExoPlayerExtra");
+            DefaultLoadControl extraLoadControl = new DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(6_000, 15_000, 1_000, 2_500)
+                    .setTargetBufferBytes(4 * 1024 * 1024)
+                    .setPrioritizeTimeOverSizeThresholds(false)
+                    .build();
             extraPlayer = new ExoPlayer.Builder(this)
+                    .setLoadControl(extraLoadControl)
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(dsFactory))
                     .build();
         }
