@@ -27,7 +27,6 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
-    releaseVideo();
     setLeaving(true);
     window.setTimeout(onFinish, 220);
   };

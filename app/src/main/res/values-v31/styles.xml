@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Use a quiet, icon-free system splash; the branded video is the only intro. -->
+    <style name="Theme.YallaGoalTV" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#0A0A0D</item>
+        <item name="android:colorPrimary">#FF7A1A</item>
+        <item name="android:colorPrimaryDark">#0A0A0D</item>
+        <item name="android:colorAccent">#FF7A1A</item>
+        <item name="android:statusBarColor">#0A0A0D</item>
+        <item name="android:navigationBarColor">#0A0A0D</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowSplashScreenBackground">#0A0A0D</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_transparent</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>

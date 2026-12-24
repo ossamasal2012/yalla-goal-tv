@@ -214,7 +214,7 @@ public class TvPlayerActivity extends AppCompatActivity {
     private final List<ServerEntry> servers = new ArrayList<>();
 
     private final Runnable hideControlsTask = () -> {
-        if (errorOverlay.getVisibility() == View.VISIBLE || isAudio || isScrubbing) return;
+        if (errorOverlay.getVisibility() == View.VISIBLE || isScrubbing) return;
         if (serversDrawer.getVisibility() == View.VISIBLE || mixerDrawer.getVisibility() == View.VISIBLE) return;
         if (player != null && !player.isPlaying()) return;
         setControlsVisible(false);
@@ -1741,7 +1741,7 @@ public class TvPlayerActivity extends AppCompatActivity {
     private void scheduleHideControls() {
         uiHandler.removeCallbacks(hideControlsTask);
         if (player != null && !player.isPlaying()) return;
-        if (!isAudio && !isScrubbing && !isAnyDrawerOpen() && errorOverlay.getVisibility() != View.VISIBLE) {
+        if (!isScrubbing && !isAnyDrawerOpen() && errorOverlay.getVisibility() != View.VISIBLE) {
             uiHandler.postDelayed(hideControlsTask, 5500);
         }
     }

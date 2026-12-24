@@ -121,7 +121,7 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
       setControlsVisible(true);
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       const isPaused = Boolean(videoRef.current?.paused);
-      if (autoHide && !isPaused && panel === 'none' && !errorMsg && !isAudioOnly) {
+      if (autoHide && !isPaused && panel === 'none' && !errorMsg) {
         hideTimerRef.current = window.setTimeout(() => {
           if (!videoRef.current?.paused) {
             setControlsVisible(false);
@@ -129,7 +129,7 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
         }, 5500);
       }
     },
-    [panel, errorMsg, isAudioOnly]
+    [panel, errorMsg]
   );
 
   // Focus Play/Pause immediately when controls open (never jump to Exit/Back button!)
@@ -701,7 +701,7 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
       )}
 
       {/* ===== Top & Bottom Remote Controls Overlay ===== */}
-      {(controlsVisible || isAudioOnly) && !errorMsg && (
+      {controlsVisible && !errorMsg && (
         <>
           {/* Top Bar */}
           <div className="absolute inset-x-0 top-0 z-20 p-6 lg:p-8 bg-gradient-to-b from-black/88 via-black/45 to-transparent flex items-center justify-between gap-4">

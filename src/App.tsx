@@ -1080,14 +1080,17 @@ export function App() {
       )}
 
       {/* PIN Lock Screen */}
-      {!showIntro && !unlocked && (
-        <PinLockScreen onUnlock={() => setUnlocked(true)} />
+      {!unlocked && (
+        <div className={showIntro ? 'invisible pointer-events-none' : ''}>
+          <PinLockScreen onUnlock={() => setUnlocked(true)} />
+        </div>
       )}
 
       {/* Main TV Shell (16:9 Side Rail + Spacious Content Stage) */}
-      {!showIntro && unlocked && (
-        <div
-          data-tv-scope="app-shell"
+      {unlocked && (
+        <div className={showIntro ? 'invisible pointer-events-none' : ''}>
+          <div
+            data-tv-scope="app-shell"
           data-tv-priority="10"
           className="h-screen w-full flex overflow-hidden"
         >
@@ -1123,6 +1126,7 @@ export function App() {
               <kbd className="px-2 py-0.5 rounded bg-[var(--bg-3)] text-white border border-[var(--line-2)]">ESC / Back</kbd>
               رجوع
             </span>
+          </div>
           </div>
         </div>
       )}
