@@ -38,6 +38,15 @@
             </intent-filter>
         </activity>
 
+        <!-- مشغّل الفيديو الأصلي (Media3 / ExoPlayer) المخصّص لأجهزة Android TV والريموت -->
+        <activity
+            android:name=".TvPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.YallaGoalTV" />
+
         <!-- FileProvider لدعم تثبيت تحديثات APK عبر نظام التحديث -->
         <provider
             android:name="androidx.core.content.FileProvider"

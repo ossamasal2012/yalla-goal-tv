@@ -22,6 +22,13 @@ import {
   saveIntroMode,
 } from './lib/storage';
 import {
+  isNativeExoPlayerAvailable,
+  launchNativeExoPlayer,
+  loadPlayerEngine,
+  savePlayerEngine,
+  type PlayerEngine,
+} from './lib/nativePlayer';
+import {
   fetchJsonRobust,
   isQuranTitle,
   isYouTubeUrl,
@@ -101,6 +108,8 @@ export function App() {
 
   // Preferences & User State
   const [displayMode, setDisplayMode] = useState<DisplayMode>(() => loadDisplayMode());
+  const [playerEngine, setPlayerEngine] = useState<PlayerEngine>(() => loadPlayerEngine());
+  const nativePlayerAvailable = useMemo(() => isNativeExoPlayerAvailable(), []);
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites());
   const [recents, setRecents] = useState<RecentItem[]>(() => loadRecents());
 
@@ -394,8 +403,7 @@ export function App() {
         }
       }
 
-      setIframeReq(null);
-      setPlayerReq({
+      const reqPayload: PlayRequest = {
         title,
         subtitle: meta?.subtitle,
         url: finalUrl,
@@ -409,9 +417,17 @@ export function App() {
         logo: meta?.logo,
         resumeKey: meta?.resumeKey,
         channelMeta: meta?.channelMeta,
-      });
+      };
+
+      // Inside Android TV APK, launch native Media3 / ExoPlayer when selected
+      if (playerEngine === 'exoplayer' && launchNativeExoPlayer(reqPayload)) {
+        return;
+      }
+
+      setIframeReq(null);
+      setPlayerReq(reqPayload);
     },
-    [notify]
+    [notify, playerEngine]
   );
 
   const handlePlayChannel = useCallback(
@@ -919,6 +935,8 @@ export function App() {
             favoritesCount={favorites.length}
             displayMode={displayMode}
             introMode={introMode}
+            playerEngine={playerEngine}
+            nativePlayerAvailable={nativePlayerAvailable}
             onDisplayModeChange={(m) => {
               setDisplayMode(m);
               saveDisplayMode(m);
@@ -928,6 +946,16 @@ export function App() {
               setIntroMode(m);
               saveIntroMode(m);
               notify('تم تحديث مقدمة التطبيق', 'ok');
+            }}
+            onPlayerEngineChange={(e) => {
+              setPlayerEngine(e);
+              savePlayerEngine(e);
+              notify(
+                e === 'exoplayer'
+                  ? 'تم اختيار ExoPlayer الأصلي للتلفاز'
+                  : 'تم اختيار مشغل الويب الداخلي (hls.js)',
+                'ok'
+              );
             }}
             onRefreshData={() => {
               notify('جارٍ تحديث جميع القنوات والمصادر…', 'info');

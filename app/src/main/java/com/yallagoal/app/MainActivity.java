@@ -9,6 +9,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -102,6 +103,9 @@ public class MainActivity extends AppCompatActivity {
         s.setBuiltInZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " YallaGoalTV/" + BuildConfig.VERSION_NAME);
+
+        // جسر آمن بين واجهة React TV ومشغّل ExoPlayer الأصلي (TvPlayerActivity)
+        webView.addJavascriptInterface(new YallaTvBridge(), "YallaTV");
 
         webView.setWebViewClient(new WebViewClient() {
             @Nullable
@@ -289,5 +293,25 @@ public class MainActivity extends AppCompatActivity {
             webView = null;
         }
         super.onDestroy();
+    }
+
+    /**
+     * جسر JavaScript يربط واجهة React TV بمشغّل ExoPlayer الأصلي.
+     */
+    private final class YallaTvBridge {
+        @JavascriptInterface
+        public boolean isNativePlayerAvailable() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return BuildConfig.VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public void playNative(final String jsonPayload) {
+            runOnUiThread(() -> TvPlayerActivity.launch(MainActivity.this, jsonPayload));
+        }
     }
 }
