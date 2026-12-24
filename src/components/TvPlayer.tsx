@@ -807,7 +807,7 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
                       />
                     </div>
                     <span
-                      className="tv-seek-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-[var(--accent)] border-2 border-white shadow-lg pointer-events-none"
+                      className="tv-seek-thumb absolute top-1/2 w-4 h-4 rounded-full bg-[var(--accent)] border-2 border-white shadow-lg pointer-events-none"
                       style={{ left: `${progressPct}%` }}
                     />
                   </div>
