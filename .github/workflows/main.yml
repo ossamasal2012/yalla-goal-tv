@@ -84,16 +84,8 @@ jobs:
           cp "$APK_SRC" "out-apk/YallaGoal-TV-v${{ steps.version.outputs.name }}.apk"
           ls -lh out-apk/
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: YallaGoal-TV-v${{ steps.version.outputs.name }}
-          path: out-apk/*.apk
-          if-no-files-found: error
-
       - name: Create or update GitHub Release (when tag/version is pushed on main)
         if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -106,3 +98,12 @@ jobs:
               --title "يلا گول TV $TAG" \
               --notes "نسخة Android TV / Google TV من تطبيق يلا گول (versionCode: ${{ steps.version.outputs.code }})."
           fi
+
+      - name: Upload APK artifact
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: YallaGoal-TV-v${{ steps.version.outputs.name }}
+          path: out-apk/*.apk
+          retention-days: 1
+          if-no-files-found: warn
