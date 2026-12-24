@@ -1,0 +1,94 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { IntroMode } from '../types';
+import { BrandMark } from './Icons';
+
+interface IntroOverlayProps {
+  mode: IntroMode;
+  onFinish: () => void;
+}
+
+export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const doneRef = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+
+  const finish = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setLeaving(true);
+    window.setTimeout(onFinish, 320);
+  };
+
+  useEffect(() => {
+    const fallbackTimer = window.setTimeout(finish, mode === 'classic' ? 1700 : 7500);
+    const onKey = (e: KeyboardEvent) => {
+      if (['Enter', 'Escape', 'Backspace', ' '].includes(e.key)) {
+        e.preventDefault();
+        finish();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+
+    if (mode === 'video' && videoRef.current) {
+      const v = videoRef.current;
+      v.muted = true;
+      const p = v.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          window.setTimeout(finish, 900);
+        });
+      }
+    }
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      window.removeEventListener('keydown', onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
+  return (
+    <div
+      data-tv-scope="intro"
+      data-tv-priority="100"
+      onClick={finish}
+      className={`fixed inset-0 z-[120] bg-[#0A0A0D] flex flex-col items-center justify-center transition-opacity duration-300 ${
+        leaving ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+    >
+      {mode === 'video' ? (
+        <div className="relative w-full h-full flex items-center justify-center bg-black">
+          <video
+            ref={videoRef}
+            src="/intro.mp4"
+            poster="/intro_first.jpg"
+            playsInline
+            muted
+            autoPlay
+            onEnded={finish}
+            onError={finish}
+            className="w-full h-full object-contain"
+          />
+          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-black/55 backdrop-blur-sm text-[0.8rem] text-white/80 font-bold">
+            اضغط OK للتخطي
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-5 px-8 text-center">
+          <div className="relative w-36 h-36 rounded-full grid place-items-center bg-white/5 ring-2 ring-[var(--accent)]/40 shadow-[0_0_60px_rgba(255,122,26,0.28)]">
+            <BrandMark className="w-24 h-28" />
+          </div>
+          <div>
+            <h1 className="font-display text-5xl text-white">يلا گـــول TV</h1>
+            <p className="text-[1.05rem] text-[var(--text-2)] mt-2">
+              مباريات وقنوات وأفلام مباشرةً على شاشة التلفاز
+            </p>
+          </div>
+          <div className="w-64 h-1.5 rounded-full bg-[var(--bg-3)] overflow-hidden mt-2">
+            <div className="splash-bar-inner w-1/2 h-full rounded-full bg-[var(--accent)]" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

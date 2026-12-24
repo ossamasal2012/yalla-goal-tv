@@ -1,0 +1,238 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'YG Display';
+  src: url('/fonts/Lalezar-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'YG Text';
+  src: url('/fonts/ReadexPro-Medium.ttf') format('truetype');
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'YG Text';
+  src: url('/fonts/ReadexPro-Bold.ttf') format('truetype');
+  font-weight: 600 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Exact Yalla Goal Original Identity Tokens */
+  --bg: #0A0A0D;
+  --bg-1: #111116;
+  --bg-2: #18181F;
+  --bg-3: #22222B;
+  --bg-4: #2C2C37;
+
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --line-3: rgba(255, 255, 255, 0.28);
+
+  --text: #FFFFFF;
+  --text-2: #BBBBC8;
+  --text-3: #8C8C9A;
+  --text-4: #5E5E6B;
+
+  --accent: #FF7A1A;
+  --accent-2: #FFA25A;
+  --accent-lo: #E5560A;
+  --accent-ink: #1A0B00;
+  --shield: #4D8BFF;
+
+  --gold: #FFC94D;
+  --live: #FF3B55;
+  --live-solid: #D91E3A;
+  --ok: #2FD89B;
+  --warn: #FFB020;
+  --bad: #FF5A6E;
+
+  --quran-1: #0F5C45;
+  --quran-2: #083A2C;
+  --quran-gold: #F6D98A;
+
+  --font-display: 'YG Display', 'Lalezar', 'Noto Kufi Arabic', sans-serif;
+  --font-ui: 'YG Text', 'Readex Pro', 'Segoe UI', Roboto, 'Noto Sans Arabic', system-ui, sans-serif;
+
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --rail-collapsed: 82px;
+  --rail-expanded: 252px;
+}
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    /* Fluid TV scale across 720p, 1080p, 4K */
+    font-size: clamp(14px, 0.88vw + 4px, 24px);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body, #root {
+    margin: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    user-select: none;
+  }
+
+  input, textarea {
+    user-select: text;
+    font-family: var(--font-ui);
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ===== Original Kit Gradients (channel logo plates) ===== */
+.kit-0 { background: linear-gradient(135deg, #2D6BF0, #14307F); }
+.kit-1 { background: linear-gradient(135deg, #F0701A, #9E3208); }
+.kit-2 { background: linear-gradient(135deg, #12A877, #0A5C41); }
+.kit-3 { background: linear-gradient(135deg, #8A5CF0, #44268D); }
+.kit-4 { background: linear-gradient(135deg, #D93C52, #7C1429); }
+.kit-5 { background: linear-gradient(135deg, #0FA3B7, #0A5367); }
+.kit-6 { background: linear-gradient(135deg, #D9A21E, #835209); }
+.kit-7 { background: linear-gradient(135deg, #C8449E, #6E1B57); }
+
+/* ===== TV Quran Emerald-Gold Theme ===== */
+.quran-surface {
+  background: linear-gradient(145deg, #0F5C45, #083A2C);
+  box-shadow: inset 0 0 0 1px rgba(246, 217, 138, 0.32);
+}
+
+/* ===== Yalla Goal TV Focus System (CRITICAL — visible from across the room) ===== */
+[data-tv-focusable="true"] {
+  position: relative;
+  outline: none;
+  transition:
+    transform 150ms var(--ease),
+    box-shadow 150ms var(--ease),
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    opacity 150ms var(--ease);
+}
+
+[data-tv-focusable="true"].tv-focus,
+[data-tv-focusable="true"]:focus-visible {
+  z-index: 30;
+  transform: scale(1.045);
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 6px rgba(255, 122, 26, 0.28),
+    0 18px 36px -12px rgba(0, 0, 0, 0.85);
+}
+
+[data-tv-focusable="true"].tv-focus-gold.tv-focus,
+[data-tv-focusable="true"].tv-focus-gold:focus-visible {
+  box-shadow:
+    0 0 0 3px #F6D98A,
+    0 0 0 6px rgba(246, 217, 138, 0.28),
+    0 18px 36px -12px rgba(0, 0, 0, 0.85);
+}
+
+[data-tv-focusable="true"].tv-focus-soft.tv-focus,
+[data-tv-focusable="true"].tv-focus-soft:focus-visible {
+  transform: scale(1.02);
+  box-shadow:
+    0 0 0 2.5px var(--accent),
+    0 0 0 5px rgba(255, 122, 26, 0.24);
+}
+
+[data-tv-focusable="true"].tv-press {
+  transform: scale(0.96) !important;
+}
+
+/* ===== Subtle Animations ===== */
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 59, 85, 0.65); }
+  70%, 100% { box-shadow: 0 0 0 9px rgba(255, 59, 85, 0); }
+}
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: livePulse 1.8s ease-out infinite;
+}
+
+@keyframes eqBar {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar {
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  transform-origin: bottom;
+  animation: eqBar 0.9s ease-in-out infinite;
+}
+.eq-bar:nth-child(2) { animation-delay: 0.2s; }
+.eq-bar:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(5px); }
+}
+.anim-shake {
+  animation: shakeX 0.48s ease;
+}
+
+@keyframes tvFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-tv-in {
+  animation: tvFadeIn 220ms var(--ease-out);
+}
+
+@keyframes splashBarAnim {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-100%); }
+}
+.splash-bar-inner {
+  animation: splashBarAnim 1.4s var(--ease) infinite;
+}
