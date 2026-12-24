@@ -16,7 +16,6 @@ import type { DisplayMode, IntroMode } from '../types';
 import type { PlayerEngine } from '../lib/nativePlayer';
 import { APP_AUTHOR, APP_VERSION } from '../lib/constants';
 import { tvProps } from '../lib/spatialNav';
-import { BrandMark } from './Icons';
 
 interface TvSettingsScreenProps {
   channelCount: number;
@@ -295,7 +294,11 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
 
     {/* Footer Attribution */}
     <footer className="flex items-center gap-4 pt-4 border-t border-[var(--line)]">
-      <BrandMark className="w-10 h-11" />
+      <img
+        src="/app-icon.png"
+        alt="يلا گول"
+        className="w-12 h-12 rounded-2xl object-cover shrink-0 shadow-lg ring-1 ring-white/15 bg-white"
+      />
       <div>
         <div className="font-display text-2xl text-white leading-none">يلا گـــول TV</div>
         <div className="text-[0.8rem] text-[var(--text-3)] mt-1">

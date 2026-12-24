@@ -37,7 +37,9 @@ import {
 } from './lib/utils';
 import { fetchXtreamMediaCatalog, mergeXtreamRegistry } from './lib/xtream';
 import {
+  blurFocus,
   ensureFocus,
+  focusFirstInMain,
   getCurrentFocusedElement,
   getRememberedFocus,
   initSpatialNav,
@@ -142,6 +144,7 @@ export function App() {
   const toastSeq = useRef(0);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const savedReturnFocusRef = useRef<string | undefined>(undefined);
+  const focusMainAfterTabRef = useRef(false);
   const mediaLoadedRef = useRef({ films: false, series: false });
 
   const currentRoute = navStack[navStack.length - 1];
@@ -323,9 +326,10 @@ export function App() {
       radio: { screen: 'radio' },
       settings: { screen: 'settings' },
     };
+    setSidebarFocused(false);
+    focusMainAfterTabRef.current = true;
     setNavStack([map[tab]]);
     mainScrollRef.current?.scrollTo({ top: 0 });
-    window.setTimeout(() => ensureFocus(), 70);
   }, []);
 
   const popRoute = useCallback((): boolean => {
@@ -340,8 +344,19 @@ export function App() {
   // Restore focus when route changes
   useEffect(() => {
     if (showIntro || !unlocked || playerReq || iframeReq || chooser) return;
+    if (focusMainAfterTabRef.current) {
+      focusMainAfterTabRef.current = false;
+      const t = window.setTimeout(() => {
+        if (!focusFirstInMain(false)) {
+          blurFocus();
+          setSidebarFocused(false);
+        }
+      }, 60);
+      return () => window.clearTimeout(t);
+    }
     const restoreId = getRememberedFocus(`route:${routeKey(currentRoute)}`);
-    const t = window.setTimeout(() => ensureFocus(restoreId), 80);
+    const safeRestoreId = restoreId && !restoreId.startsWith('nav-') ? restoreId : undefined;
+    const t = window.setTimeout(() => ensureFocus(safeRestoreId), 80);
     return () => window.clearTimeout(t);
   }, [currentRoute, showIntro, unlocked, playerReq, iframeReq, chooser]);
 

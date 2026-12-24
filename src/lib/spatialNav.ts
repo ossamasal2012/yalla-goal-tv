@@ -206,6 +206,56 @@ export function ensureFocus(preferredId?: string, scroll = false): boolean {
   return false;
 }
 
+export function focusFirstInMain(scroll = false, anchorEl?: HTMLElement | null): boolean {
+  const scope = getActiveScope();
+  if (!scope) return false;
+
+  const mainCandidates = getFocusableElements(scope).filter(
+    (el) => el.dataset.tvZone === 'main' || el.dataset.tvZone === 'keyboard'
+  );
+  if (!mainCandidates.length) return false;
+
+  if (anchorEl && isVisible(anchorEl)) {
+    const from = anchorEl.getBoundingClientRect();
+    const fcy = from.top + from.height / 2;
+    let best = mainCandidates[0];
+    let bestScore = Infinity;
+
+    for (const el of mainCandidates) {
+      const to = el.getBoundingClientRect();
+      const tcy = to.top + to.height / 2;
+      const vOverlap = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
+      const dy = vOverlap > 6 ? 0 : Math.abs(tcy - fcy);
+      // In RTL, content closest to the sidebar sits on the right edge
+      const dx = Math.max(0, from.left - to.right);
+      const score = dy * 2.5 + dx * 0.6;
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+
+    setVisualFocus(best, scroll);
+    return true;
+  }
+
+  const preferred = mainCandidates.find(
+    (el) => el.dataset.tvZone === 'main' && el.dataset.tvPrefer === 'true'
+  );
+  if (preferred) {
+    setVisualFocus(preferred, scroll);
+    return true;
+  }
+
+  const firstMain = mainCandidates.find((el) => el.dataset.tvZone === 'main');
+  setVisualFocus(firstMain || mainCandidates[0], scroll);
+  return true;
+}
+
+export function blurFocus(): void {
+  setVisualFocus(null, false);
+}
+
 function findNextCandidate(
   current: HTMLElement,
   dir: TvDirection,
@@ -300,13 +350,22 @@ function findNextCandidate(
       score *= 0.85;
     }
 
-    // Avoid jumping into the sidebar unnecessarily when moving UP/DOWN inside main content
+    // Keep vertical navigation strictly inside the sidebar when inside sidebar, and strictly inside main when inside main
     if (
-      current.dataset.tvZone === 'main' &&
-      el.dataset.tvZone === 'sidebar' &&
-      (dir === 'up' || dir === 'down')
+      (dir === 'up' || dir === 'down') &&
+      ((current.dataset.tvZone === 'main' && el.dataset.tvZone === 'sidebar') ||
+        (current.dataset.tvZone === 'sidebar' && el.dataset.tvZone === 'main'))
     ) {
-      score += 10000;
+      continue;
+    }
+
+    // Never jump horizontally from one sidebar item to another sidebar item
+    if (
+      (dir === 'left' || dir === 'right') &&
+      current.dataset.tvZone === 'sidebar' &&
+      el.dataset.tvZone === 'sidebar'
+    ) {
+      continue;
     }
 
     // When moving RIGHT from main content towards sidebar (in RTL sidebar is on right), allow it nicely
@@ -327,6 +386,15 @@ export function moveFocus(dir: TvDirection): boolean {
 
   if (!activeEl || !scope.contains(activeEl) || !isVisible(activeEl)) {
     return ensureFocus(undefined, true);
+  }
+
+  // Deterministic RTL exit: ArrowLeft from the sidebar always leaves & collapses the sidebar into main content
+  if (dir === 'left' && activeEl.dataset.tvZone === 'sidebar') {
+    if (focusFirstInMain(true, activeEl)) {
+      return true;
+    }
+    setVisualFocus(null, false);
+    return true;
   }
 
   const next = findNextCandidate(activeEl, dir, candidates);

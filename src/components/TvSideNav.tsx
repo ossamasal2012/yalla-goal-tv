@@ -12,7 +12,6 @@ import {
   Tv,
   Tv2,
 } from 'lucide-react';
-import { BrandMark } from './Icons';
 import { tvProps } from '../lib/spatialNav';
 
 export type NavTabId =
@@ -35,7 +34,11 @@ interface TvSideNavProps {
   favCount: number;
 }
 
-const PRIMARY_ITEMS: Array<{ id: NavTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const PRIMARY_ITEMS: Array<{
+  id: NavTabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: 'home', label: 'الرئيسية', icon: Home },
   { id: 'live', label: 'القنوات المباشرة', icon: Tv },
   { id: 'films', label: 'الأفلام', icon: Clapperboard },
@@ -74,18 +77,24 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
     return () => window.clearInterval(t);
   }, []);
 
+  const lastPrimaryId = PRIMARY_ITEMS[PRIMARY_ITEMS.length - 1].id;
+
   return (
     <aside
       aria-label="التنقل الرئيسي للتلفاز"
-      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-between py-5 border-l border-[var(--line)] transition-all duration-200 ease-out ${
+      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-between py-3.5 border-l border-[var(--line)] transition-all duration-200 ease-out ${
         expanded
           ? 'w-[var(--rail-expanded)] bg-[#0E0E14]/98 shadow-[-24px_0_60px_rgba(0,0,0,0.8)]'
           : 'w-[var(--rail-collapsed)] bg-[#0C0C10]/95'
       }`}
     >
-      {/* Top Brand */}
-      <div className={`flex items-center gap-3 px-4 mb-3 ${expanded ? 'justify-start' : 'justify-center'}`}>
-        <BrandMark className="w-10 h-11 shrink-0" />
+      {/* Top Brand — Original Yalla Goal Icon (icon.png) */}
+      <div className={`flex items-center gap-3 px-3.5 mb-2 shrink-0 ${expanded ? 'justify-start' : 'justify-center'}`}>
+        <img
+          src="/app-icon.png"
+          alt="يلا گول"
+          className="w-10 h-10 rounded-xl object-cover shrink-0 shadow-lg ring-1 ring-white/15 bg-white"
+        />
         {expanded && (
           <div className="min-w-0">
             <div className="font-display text-2xl leading-none text-white truncate">يلا گـــول</div>
@@ -94,11 +103,17 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
         )}
       </div>
 
-      {/* Main Nav Links */}
-      <nav className="flex-1 flex flex-col gap-1 px-2.5 overflow-y-auto no-scrollbar py-1">
-        {PRIMARY_ITEMS.map((item) => {
+      {/* Main Nav Links with explicit UP/DOWN remote links down to Settings */}
+      <nav className="flex-1 min-h-0 flex flex-col justify-center gap-0.5 px-2.5 overflow-y-auto no-scrollbar py-1">
+        {PRIMARY_ITEMS.map((item, idx) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
+          const upId = idx > 0 ? `nav-${PRIMARY_ITEMS[idx - 1].id}` : undefined;
+          const downId =
+            idx < PRIMARY_ITEMS.length - 1
+              ? `nav-${PRIMARY_ITEMS[idx + 1].id}`
+              : 'nav-settings';
+
           return (
             <button
               key={item.id}
@@ -106,8 +121,8 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
               onClick={() => onSelect(item.id)}
               title={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center gap-3.5 rounded-2xl transition-colors ${
-                expanded ? 'px-3.5 py-2.5 justify-start' : 'py-2.5 justify-center'
+              className={`w-full flex items-center gap-3 rounded-2xl transition-colors ${
+                expanded ? 'px-3.5 py-2 justify-start' : 'py-2 justify-center'
               } ${
                 isActive
                   ? 'bg-[var(--accent)]/16 text-[var(--accent-2)] border border-[var(--accent)]/40'
@@ -118,6 +133,8 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
                 zone: 'sidebar',
                 group: 'sidebar-nav',
                 active: isActive,
+                up: upId,
+                down: downId,
               })}
             >
               <span className="relative shrink-0 grid place-items-center">
@@ -127,7 +144,7 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
                 )}
               </span>
               {expanded && (
-                <span className="flex-1 text-right text-[0.88rem] font-bold truncate">
+                <span className="flex-1 text-right text-[0.86rem] font-bold truncate">
                   {item.label}
                 </span>
               )}
@@ -142,13 +159,14 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
       </nav>
 
       {/* Bottom Settings + Live Clock */}
-      <div className="px-2.5 pt-2 border-t border-[var(--line)] flex flex-col gap-2">
+      <div className="shrink-0 px-2.5 pt-2 border-t border-[var(--line)] flex flex-col gap-1.5">
         <button
           type="button"
           onClick={() => onSelect('settings')}
           title="الإعدادات"
-          className={`w-full flex items-center gap-3.5 rounded-2xl ${
-            expanded ? 'px-3.5 py-2.5 justify-start' : 'py-2.5 justify-center'
+          aria-current={activeTab === 'settings' ? 'page' : undefined}
+          className={`w-full flex items-center gap-3 rounded-2xl transition-colors ${
+            expanded ? 'px-3.5 py-2 justify-start' : 'py-2 justify-center'
           } ${
             activeTab === 'settings'
               ? 'bg-[var(--accent)]/16 text-[var(--accent-2)] border border-[var(--accent)]/40'
@@ -159,15 +177,20 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
             zone: 'sidebar',
             group: 'sidebar-nav',
             active: activeTab === 'settings',
+            up: `nav-${lastPrimaryId}`,
           })}
         >
           <Settings className="w-5 h-5 shrink-0" />
-          {expanded && <span className="text-[0.88rem] font-bold truncate">الإعدادات</span>}
+          {expanded && <span className="text-[0.86rem] font-bold truncate">الإعدادات</span>}
         </button>
 
-        <div className={`text-[0.72rem] text-[var(--text-3)] font-bold tabular-nums ${expanded ? 'px-3.5 flex items-center justify-between' : 'text-center'}`}>
+        <div
+          className={`text-[0.7rem] text-[var(--text-3)] font-bold tabular-nums ${
+            expanded ? 'px-3.5 flex items-center justify-between' : 'text-center'
+          }`}
+        >
           <span>{clock}</span>
-          {expanded && <span className="text-[var(--ok)] text-[0.68rem]">● متصل</span>}
+          {expanded && <span className="text-[var(--ok)] text-[0.66rem]">● متصل</span>}
         </div>
       </div>
     </aside>
