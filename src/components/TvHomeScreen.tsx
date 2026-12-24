@@ -62,6 +62,172 @@ interface HeroSlide {
   primaryLabel: string;
 }
 
+const TvHeroCarousel: React.FC<{
+  slides: HeroSlide[];
+  loading: boolean;
+  onNavigateLive: () => void;
+}> = React.memo(({ slides, loading, onNavigateLive }) => {
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [heroFocused, setHeroFocused] = useState(false);
+
+  useEffect(() => {
+    if (slides.length <= 1 || heroFocused) return;
+    const t = window.setInterval(() => {
+      setHeroIdx((i) => (i + 1) % slides.length);
+    }, 6500);
+    return () => window.clearInterval(t);
+  }, [slides.length, heroFocused]);
+
+  const activeSlide = slides[heroIdx % Math.max(1, slides.length)];
+
+  if (!activeSlide) {
+    return loading ? (
+      <div className="w-full h-[22rem] rounded-[2rem] bg-[var(--bg-2)] border border-[var(--line)] animate-pulse" />
+    ) : null;
+  }
+
+  return (
+    <section
+      onFocusCapture={() => setHeroFocused(true)}
+      onBlurCapture={() => setHeroFocused(false)}
+      className="relative w-full h-[22rem] lg:h-[25rem] rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)] flex items-center"
+    >
+      {activeSlide.image && (
+        <img
+          src={activeSlide.image}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/88 to-[#0A0A0D]/45 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0D] via-transparent to-[#0A0A0D]/35 pointer-events-none" />
+
+      <div className="relative z-10 w-full p-8 lg:p-11 flex items-center justify-between gap-10">
+        <div className="flex-1 min-w-0 max-w-2xl flex flex-col items-start gap-4">
+          <span
+            className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[0.76rem] font-extrabold ${
+              activeSlide.badgeTone === 'live'
+                ? 'bg-[var(--live-solid)] text-white'
+                : activeSlide.badgeTone === 'gold'
+                ? 'bg-[var(--gold)]/20 text-[var(--gold)] border border-[var(--gold)]/40'
+                : 'bg-[var(--accent)]/20 text-[var(--accent-2)] border border-[var(--accent)]/40'
+            }`}
+          >
+            {activeSlide.badgeTone === 'live' && <i className="live-dot !w-2 !h-2" />}
+            {activeSlide.badge}
+          </span>
+
+          <h1 className="font-display text-[2.6rem] lg:text-[3.4rem] leading-[1.08] text-white line-clamp-2 [text-shadow:0_4px_12px_rgba(0,0,0,0.85)]">
+            {activeSlide.title}
+          </h1>
+
+          <p className="text-[1rem] text-[var(--text-2)] line-clamp-2 max-w-xl">
+            {activeSlide.subtitle}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <button
+              type="button"
+              onClick={activeSlide.onPrimary}
+              className="inline-flex items-center gap-2.5 h-13 px-8 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] font-extrabold text-[0.98rem] shadow-lg"
+              {...tvProps({ id: 'hero-primary', zone: 'main', group: 'hero-actions', prefer: true })}
+            >
+              <Play className="w-5 h-5 fill-current" />
+              <span>{activeSlide.primaryLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onNavigateLive}
+              className="inline-flex items-center gap-2 h-13 px-7 rounded-full bg-white/10 hover:bg-white/16 border border-white/20 text-white font-bold text-[0.94rem]"
+              {...tvProps({ id: 'hero-channels', zone: 'main', group: 'hero-actions' })}
+            >
+              <Tv className="w-5 h-5" />
+              <span>تصفح القنوات</span>
+            </button>
+
+            {slides.length > 1 && (
+              <div className="flex items-center gap-2 mr-2">
+                <button
+                  type="button"
+                  aria-label="الشريحة السابقة"
+                  onClick={() => setHeroIdx((i) => (i - 1 + slides.length) % slides.length)}
+                  className="w-11 h-11 rounded-full bg-black/55 border border-white/20 grid place-items-center text-white"
+                  {...tvProps({ id: 'hero-prev', zone: 'main', group: 'hero-actions' })}
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="الشريحة التالية"
+                  onClick={() => setHeroIdx((i) => (i + 1) % slides.length)}
+                  className="w-11 h-11 rounded-full bg-black/55 border border-white/20 grid place-items-center text-white"
+                  {...tvProps({ id: 'hero-next', zone: 'main', group: 'hero-actions' })}
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {slides.length > 1 && (
+            <div className="flex items-center gap-2 pt-1">
+              {slides.map((sl, i) => (
+                <span
+                  key={sl.id}
+                  className={`h-1.5 rounded-full transition-all duration-200 ${
+                    i === heroIdx ? 'w-8 bg-[var(--accent)]' : 'w-2 bg-white/30'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden md:flex shrink-0 items-center justify-center">
+          {activeSlide.isPoster && activeSlide.image ? (
+            <div className="w-[12.5rem] lg:w-[14rem] aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[var(--bg-2)]">
+              <img
+                src={activeSlide.image}
+                alt={activeSlide.title}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            <div
+              className={`w-[17rem] lg:w-[20rem] aspect-video rounded-3xl grid place-items-center shadow-2xl border border-white/15 ${kitClass(
+                activeSlide.fallbackName
+              )}`}
+            >
+              <div className="w-28 h-28 rounded-2xl bg-white p-2.5 grid place-items-center shadow-xl">
+                {activeSlide.image ? (
+                  <img
+                    src={activeSlide.image}
+                    alt={activeSlide.title}
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <span className="font-display text-4xl text-[#0A1330]">
+                    {nameInitials(activeSlide.fallbackName)}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+});
+
 export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
   channels,
   quran,
@@ -78,8 +244,6 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
   onOpenMedia,
   onNavigate,
 }) => {
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [heroFocused, setHeroFocused] = useState(false);
 
   const favChannels = useMemo(
     () =>
@@ -165,16 +329,6 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
     return slides.slice(0, 6);
   }, [recents, films, series, channels, onPlayChannel, onOpenMedia]);
 
-  useEffect(() => {
-    if (heroSlides.length <= 1 || heroFocused) return;
-    const t = window.setInterval(() => {
-      setHeroIdx((i) => (i + 1) % heroSlides.length);
-    }, 6500);
-    return () => window.clearInterval(t);
-  }, [heroSlides.length, heroFocused]);
-
-  const activeSlide = heroSlides[heroIdx % Math.max(1, heroSlides.length)];
-
   const quickSections: Array<{
     id: 'live' | 'films' | 'series' | 'xtream' | 'quran' | 'poems' | 'radio';
     title: string;
@@ -248,150 +402,12 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
 
   return (
     <div className="flex flex-col gap-9 pb-14 anim-tv-in">
-      {/* ===== Widescreen 16:9 TV Hero Showcase ===== */}
-      {activeSlide ? (
-        <section
-          onFocusCapture={() => setHeroFocused(true)}
-          onBlurCapture={() => setHeroFocused(false)}
-          className="relative w-full h-[22rem] lg:h-[25rem] rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)] flex items-center"
-        >
-          {/* Ambient Blurred Backdrop */}
-          {activeSlide.image && (
-            <img
-              src={activeSlide.image}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover opacity-28 scale-110 blur-2xl pointer-events-none"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/82 to-transparent pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0D] via-transparent to-[#0A0A0D]/30 pointer-events-none" />
-
-          {/* Content Layout */}
-          <div className="relative z-10 w-full p-8 lg:p-11 flex items-center justify-between gap-10">
-            <div className="flex-1 min-w-0 max-w-2xl flex flex-col items-start gap-4">
-              <span
-                className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[0.76rem] font-extrabold ${
-                  activeSlide.badgeTone === 'live'
-                    ? 'bg-[var(--live-solid)] text-white'
-                    : activeSlide.badgeTone === 'gold'
-                    ? 'bg-[var(--gold)]/20 text-[var(--gold)] border border-[var(--gold)]/40'
-                    : 'bg-[var(--accent)]/20 text-[var(--accent-2)] border border-[var(--accent)]/40'
-                }`}
-              >
-                {activeSlide.badgeTone === 'live' && <i className="live-dot !w-2 !h-2" />}
-                {activeSlide.badge}
-              </span>
-
-              <h1 className="font-display text-[2.6rem] lg:text-[3.4rem] leading-[1.08] text-white line-clamp-2 drop-shadow-lg">
-                {activeSlide.title}
-              </h1>
-
-              <p className="text-[1rem] text-[var(--text-2)] line-clamp-2 max-w-xl">
-                {activeSlide.subtitle}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
-                <button
-                  type="button"
-                  onClick={activeSlide.onPrimary}
-                  className="inline-flex items-center gap-2.5 h-13 px-8 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] font-extrabold text-[0.98rem] shadow-lg"
-                  {...tvProps({ id: 'hero-primary', zone: 'main', group: 'hero-actions', prefer: true })}
-                >
-                  <Play className="w-5 h-5 fill-current" />
-                  <span>{activeSlide.primaryLabel}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate('live')}
-                  className="inline-flex items-center gap-2 h-13 px-7 rounded-full bg-white/10 hover:bg-white/16 border border-white/20 text-white font-bold text-[0.94rem]"
-                  {...tvProps({ id: 'hero-channels', zone: 'main', group: 'hero-actions' })}
-                >
-                  <Tv className="w-5 h-5" />
-                  <span>تصفح القنوات</span>
-                </button>
-
-                {heroSlides.length > 1 && (
-                  <div className="flex items-center gap-2 mr-2">
-                    <button
-                      type="button"
-                      aria-label="الشريحة السابقة"
-                      onClick={() =>
-                        setHeroIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)
-                      }
-                      className="w-11 h-11 rounded-full bg-black/45 border border-white/20 grid place-items-center text-white"
-                      {...tvProps({ id: 'hero-prev', zone: 'main', group: 'hero-actions' })}
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="الشريحة التالية"
-                      onClick={() => setHeroIdx((i) => (i + 1) % heroSlides.length)}
-                      className="w-11 h-11 rounded-full bg-black/45 border border-white/20 grid place-items-center text-white"
-                      {...tvProps({ id: 'hero-next', zone: 'main', group: 'hero-actions' })}
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {heroSlides.length > 1 && (
-                <div className="flex items-center gap-2 pt-1">
-                  {heroSlides.map((sl, i) => (
-                    <span
-                      key={sl.id}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${
-                        i === heroIdx ? 'w-8 bg-[var(--accent)]' : 'w-2 bg-white/30'
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Right Artwork Preview (visible on left side in RTL) */}
-            <div className="hidden md:flex shrink-0 items-center justify-center">
-              {activeSlide.isPoster && activeSlide.image ? (
-                <div className="w-[12.5rem] lg:w-[14rem] aspect-[2/3] rounded-2xl overflow-hidden shadow-[0_24px_50px_rgba(0,0,0,0.85)] border border-white/15 bg-[var(--bg-2)]">
-                  <img
-                    src={activeSlide.image}
-                    alt={activeSlide.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ) : (
-                <div
-                  className={`w-[17rem] lg:w-[20rem] aspect-video rounded-3xl grid place-items-center shadow-[0_24px_50px_rgba(0,0,0,0.85)] border border-white/15 ${kitClass(
-                    activeSlide.fallbackName
-                  )}`}
-                >
-                  <div className="w-28 h-28 rounded-2xl bg-white p-2.5 grid place-items-center shadow-2xl">
-                    {activeSlide.image ? (
-                      <img
-                        src={activeSlide.image}
-                        alt={activeSlide.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <span className="font-display text-4xl text-[#0A1330]">
-                        {nameInitials(activeSlide.fallbackName)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      ) : loading ? (
-        <div className="w-full h-[22rem] rounded-[2rem] bg-[var(--bg-2)] border border-[var(--line)] animate-pulse" />
-      ) : null}
+      {/* ===== Widescreen 16:9 TV Hero Showcase (Isolated State) ===== */}
+      <TvHeroCarousel
+        slides={heroSlides}
+        loading={loading}
+        onNavigateLive={() => onNavigate('live')}
+      />
 
       {/* ===== Quick Section Tiles ===== */}
       <section>

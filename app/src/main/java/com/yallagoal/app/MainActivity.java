@@ -3,6 +3,7 @@ package com.yallagoal.app;
 import android.annotation.SuppressLint;
 import android.content.res.AssetManager;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -25,22 +26,27 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import org.json.JSONObject;
+
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * مضيف Android TV للنسخة التلفزيونية من تطبيق يلا گول (React + Vite).
- * يعرض محتوى مجلد assets/www عبر النطاق الآمن https://appassets.androidplatform.net
- * حتى تعمل جميع المسارات الجذرية (/fonts، /intro.mp4، /assets) ووحدات ES وWeb Crypto (SHA-256).
+ * يعرض محتوى assets/www عبر https://appassets.androidplatform.net مع تسريع عتادي كامل
+ * وجسر مباشر لمشغل Media3 / ExoPlayer الأصلي (TvPlayerActivity).
  */
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + APP_HOST + "/index.html";
     private static final String WWW_PREFIX = "www/";
+
+    private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
 
     private static final Map<String, String> MIME_TYPES = new HashMap<>();
 
@@ -70,12 +76,32 @@ public class MainActivity extends AppCompatActivity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
 
+    /**
+     * يُستدعى من TvPlayerActivity لمزامنة حالة المفضلة مع واجهة React فوراً.
+     */
+    public static void syncToggleFavorite(@Nullable String channelName) {
+        if (channelName == null || channelName.isEmpty()) return;
+        MainActivity inst = activeInstance.get();
+        if (inst == null || inst.isFinishing() || inst.isDestroyed()) return;
+        String quoted = JSONObject.quote(channelName);
+        inst.runOnUiThread(() -> {
+            if (inst.webView != null) {
+                inst.webView.evaluateJavascript(
+                        "window.__ygToggleFavorite && window.__ygToggleFavorite(" + quoted + ");",
+                        null
+                );
+            }
+        });
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = new WeakReference<>(this);
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0A0A0D")));
         hideSystemBars();
 
         rootLayout = new FrameLayout(this);
@@ -84,6 +110,7 @@ public class MainActivity extends AppCompatActivity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0A0A0D"));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
         webView.setVerticalScrollBarEnabled(false);
@@ -98,6 +125,7 @@ public class MainActivity extends AppCompatActivity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
@@ -105,10 +133,13 @@ public class MainActivity extends AppCompatActivity {
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
+        s.setSaveFormData(false);
+        s.setGeolocationEnabled(false);
+        s.setNeedInitialFocus(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " YallaGoalTV/" + BuildConfig.VERSION_NAME);
 
-        // جسر آمن بين واجهة React TV ومشغّل ExoPlayer الأصلي (TvPlayerActivity)
+        // جسر آمن بين واجهة React TV ومشغّل ExoPlayer الأصلي الوحيد (TvPlayerActivity)
         webView.addJavascriptInterface(new YallaTvBridge(), "YallaTV");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -175,7 +206,6 @@ public class MainActivity extends AppCompatActivity {
                     ? "UTF-8" : null;
             return new WebResourceResponse(mime, encoding, is);
         } catch (IOException e) {
-            // SPA fallback to index.html for extensionless routes
             if (!path.contains(".")) {
                 try {
                     return new WebResourceResponse("text/html", "UTF-8", am.open(WWW_PREFIX + "index.html"));
@@ -281,6 +311,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        activeInstance = new WeakReference<>(this);
         hideSystemBars();
         if (webView != null) {
             webView.onResume();
@@ -296,6 +327,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (activeInstance.get() == this) {
+            activeInstance.clear();
+        }
         if (webView != null) {
             rootLayout.removeView(webView);
             webView.destroy();
@@ -304,9 +338,6 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    /**
-     * جسر JavaScript يربط واجهة React TV بمشغّل ExoPlayer الأصلي.
-     */
     private final class YallaTvBridge {
         @JavascriptInterface
         public boolean isNativePlayerAvailable() {

@@ -22,7 +22,7 @@ export const TvServerChooserModal: React.FC<{
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-md flex items-center justify-center p-6"
+      className="fixed inset-0 z-[70] bg-black/86 flex items-center justify-center p-6"
     >
       <div
         role="dialog"
@@ -119,7 +119,7 @@ export const TvToastHost: React.FC<{ toasts: ToastItem[] }> = ({ toasts }) => (
         key={t.id}
         role="status"
         aria-live="polite"
-        className={`px-6 py-3 rounded-full text-[0.9rem] font-bold shadow-2xl border backdrop-blur-md ${
+        className={`px-6 py-3 rounded-full text-[0.9rem] font-bold shadow-xl border ${
           t.tone === 'bad'
             ? 'bg-[var(--bad)]/25 border-[var(--bad)]/60 text-white'
             : t.tone === 'ok'

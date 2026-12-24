@@ -22,11 +22,7 @@ import {
   saveIntroMode,
 } from './lib/storage';
 import {
-  isNativeExoPlayerAvailable,
   launchNativeExoPlayer,
-  loadPlayerEngine,
-  savePlayerEngine,
-  type PlayerEngine,
 } from './lib/nativePlayer';
 import {
   fetchJsonRobust,
@@ -110,8 +106,6 @@ export function App() {
 
   // Preferences & User State
   const [displayMode, setDisplayMode] = useState<DisplayMode>(() => loadDisplayMode());
-  const [playerEngine, setPlayerEngine] = useState<PlayerEngine>(() => loadPlayerEngine());
-  const nativePlayerAvailable = useMemo(() => isNativeExoPlayerAvailable(), []);
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites());
   const [recents, setRecents] = useState<RecentItem[]>(() => loadRecents());
 
@@ -299,6 +293,17 @@ export function App() {
     [notify]
   );
 
+  // Sync favorite toggles coming back from native ExoPlayer
+  useEffect(() => {
+    window.__ygToggleFavorite = (channelName: string) => {
+      if (!channelName) return;
+      toggleFavorite(channelName);
+    };
+    return () => {
+      delete window.__ygToggleFavorite;
+    };
+  }, [toggleFavorite]);
+
   // Navigation Helpers with Focus Memory
   const pushRoute = useCallback(
     (next: ScreenRoute) => {
@@ -446,15 +451,22 @@ export function App() {
         channelMeta: meta?.channelMeta,
       };
 
-      // Inside Android TV APK, launch native Media3 / ExoPlayer when selected
-      if (playerEngine === 'exoplayer' && launchNativeExoPlayer(reqPayload)) {
+      // Inside Android TV APK, ALWAYS launch native Media3 / ExoPlayer exclusively
+      const chName = meta?.channelMeta?.name || '';
+      if (
+        launchNativeExoPlayer(reqPayload, {
+          isFav: Boolean(chName && favorites.includes(chName)),
+          channelName: chName,
+          audioCatalog: { radio, quran, poems, live: channels },
+        })
+      ) {
         return;
       }
 
       setIframeReq(null);
       setPlayerReq(reqPayload);
     },
-    [notify, playerEngine]
+    [notify, favorites, radio, quran, poems, channels]
   );
 
   const handlePlayChannel = useCallback(
@@ -1000,8 +1012,6 @@ export function App() {
             favoritesCount={favorites.length}
             displayMode={displayMode}
             introMode={introMode}
-            playerEngine={playerEngine}
-            nativePlayerAvailable={nativePlayerAvailable}
             onDisplayModeChange={(m) => {
               setDisplayMode(m);
               saveDisplayMode(m);
@@ -1011,16 +1021,6 @@ export function App() {
               setIntroMode(m);
               saveIntroMode(m);
               notify('تم تحديث مقدمة التطبيق', 'ok');
-            }}
-            onPlayerEngineChange={(e) => {
-              setPlayerEngine(e);
-              savePlayerEngine(e);
-              notify(
-                e === 'exoplayer'
-                  ? 'تم اختيار ExoPlayer الأصلي للتلفاز'
-                  : 'تم اختيار مشغل الويب الداخلي (hls.js)',
-                'ok'
-              );
             }}
             onRefreshData={() => {
               notify('جارٍ تحديث جميع القنوات والمصادر…', 'info');

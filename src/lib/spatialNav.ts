@@ -29,6 +29,10 @@ function isQuickVisible(el: HTMLElement | null): boolean {
 
 function isScopeVisible(el: HTMLElement): boolean {
   if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.offsetParent === null) {
+    const pos = window.getComputedStyle(el).position;
+    if (pos !== 'fixed' && pos !== 'sticky') return false;
+  }
   const style = window.getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
     return false;
@@ -38,21 +42,20 @@ function isScopeVisible(el: HTMLElement): boolean {
 }
 
 export function getActiveScope(): HTMLElement | null {
-  const scopes = Array.from(document.querySelectorAll<HTMLElement>(SCOPE_SELECTOR)).filter(
-    isScopeVisible
-  );
+  const scopes = document.querySelectorAll<HTMLElement>(SCOPE_SELECTOR);
   if (!scopes.length) return document.body;
-  // Pick highest data-tv-priority; on ties pick last in DOM (topmost overlay)
-  let best = scopes[0];
-  let bestPrio = Number(best.dataset.tvPriority || '0');
-  for (let i = 1; i < scopes.length; i++) {
-    const prio = Number(scopes[i].dataset.tvPriority || '0');
+  let best: HTMLElement | null = null;
+  let bestPrio = -Infinity;
+  for (let i = 0; i < scopes.length; i++) {
+    const sc = scopes[i];
+    if (!isScopeVisible(sc)) continue;
+    const prio = Number(sc.dataset.tvPriority || '0');
     if (prio >= bestPrio) {
-      best = scopes[i];
+      best = sc;
       bestPrio = prio;
     }
   }
-  return best;
+  return best || document.body;
 }
 
 export function getScopeKey(scope: HTMLElement | null): string {
@@ -62,16 +65,19 @@ export function getScopeKey(scope: HTMLElement | null): string {
 
 function getFocusableElements(scope: HTMLElement | null): HTMLElement[] {
   const root = scope || document.body;
+  const hasNestedScopes = root.querySelector(SCOPE_SELECTOR) !== null;
   const nodes = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
   const out: HTMLElement[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
-    if (!isQuickVisible(el)) continue;
-    // Skip elements inside a hidden nested scope
-    const innerScope = el.closest<HTMLElement>(SCOPE_SELECTOR);
-    if (innerScope && innerScope !== root && root.contains(innerScope)) {
-      if (!isScopeVisible(innerScope)) continue;
+    if (el.hidden || el.getAttribute('aria-hidden') === 'true' || !el.isConnected) continue;
+    if (hasNestedScopes) {
+      const innerScope = el.closest<HTMLElement>(SCOPE_SELECTOR);
+      if (innerScope && innerScope !== root && root.contains(innerScope)) {
+        if (!isScopeVisible(innerScope)) continue;
+      }
     }
+    if (!isQuickVisible(el)) continue;
     out.push(el);
   }
   return out;
@@ -161,7 +167,7 @@ function setVisualFocus(el: HTMLElement | null, scroll = true): void {
 
   if (scroll) {
     const now = performance.now();
-    const fast = now - lastScrollTime < 150;
+    const fast = now - lastScrollTime < 220;
     lastScrollTime = now;
     scrollElementIntoViewClean(el, fast);
   }
@@ -321,16 +327,12 @@ function findNextCandidate(
   const currentGroup = current.dataset.tvGroup;
   const currentZone = current.dataset.tvZone;
 
-  let best: HTMLElement | null = null;
-  let bestScore = Infinity;
-
+  // Batch-filter zone constraints BEFORE reading bounding rects
+  const eligible: HTMLElement[] = [];
   for (let i = 0; i < candidates.length; i++) {
     const el = candidates[i];
     if (el === current) continue;
-
     const elZone = el.dataset.tvZone;
-
-    // Never jump vertically across sidebar <-> main boundary
     if (
       (dir === 'up' || dir === 'down') &&
       ((currentZone === 'main' && elZone === 'sidebar') ||
@@ -340,27 +342,30 @@ function findNextCandidate(
     ) {
       continue;
     }
-
-    // Never jump horizontally between two sidebar items
     if ((dir === 'left' || dir === 'right') && currentZone === 'sidebar' && elZone === 'sidebar') {
       continue;
     }
-
-    // Never pick sidebar directly from main/keyboard during geometric search;
-    // the explicit edge fallback in moveFocus handles entering the sidebar cleanly.
     if (dir === 'right' && (currentZone === 'main' || currentZone === 'keyboard') && elZone === 'sidebar') {
       continue;
     }
+    eligible.push(el);
+  }
 
-    const to = el.getBoundingClientRect();
+  // Read all bounding rects in a single pass to prevent layout thrashing
+  const rects = eligible.map((el) => el.getBoundingClientRect());
+
+  let best: HTMLElement | null = null;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < eligible.length; i++) {
+    const el = eligible[i];
+    const elZone = el.dataset.tvZone;
+    const to = rects[i];
     const tcx = to.left + to.width / 2;
     const tcy = to.top + to.height / 2;
     const sameGroup = Boolean(currentGroup && el.dataset.tvGroup === currentGroup);
     const vOverlapRaw = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
 
-    // Keep horizontal navigation in main content strictly on the SAME row or SAME group
-    // so pressing ArrowRight at a row's right edge enters the sidebar immediately on the FIRST press
-    // instead of jumping diagonally upward to a hero button or header!
     if (
       (dir === 'left' || dir === 'right') &&
       currentZone === 'main' &&
@@ -417,8 +422,7 @@ function findNextCandidate(
 
     if (overlap) score *= 0.65;
 
-    // Within a horizontal rail, strongly prefer moving along same rail on left/right
-    if (currentGroup && el.dataset.tvGroup === currentGroup && (dir === 'left' || dir === 'right')) {
+    if (sameGroup && (dir === 'left' || dir === 'right')) {
       score *= 0.25;
     }
 

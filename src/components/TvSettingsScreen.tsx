@@ -10,10 +10,8 @@ import {
   Trash2,
   Tv,
   Video,
-  Zap,
 } from 'lucide-react';
 import type { DisplayMode, IntroMode } from '../types';
-import type { PlayerEngine } from '../lib/nativePlayer';
 import { APP_AUTHOR, APP_VERSION } from '../lib/constants';
 import { tvProps } from '../lib/spatialNav';
 
@@ -24,11 +22,8 @@ interface TvSettingsScreenProps {
   favoritesCount: number;
   displayMode: DisplayMode;
   introMode: IntroMode;
-  playerEngine: PlayerEngine;
-  nativePlayerAvailable: boolean;
   onDisplayModeChange: (m: DisplayMode) => void;
   onIntroModeChange: (m: IntroMode) => void;
-  onPlayerEngineChange: (e: PlayerEngine) => void;
   onRefreshData: () => void;
   onClearRecents: () => void;
   onClearResume: () => void;
@@ -41,11 +36,8 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
   favoritesCount,
   displayMode,
   introMode,
-  playerEngine,
-  nativePlayerAvailable,
   onDisplayModeChange,
   onIntroModeChange,
-  onPlayerEngineChange,
   onRefreshData,
   onClearRecents,
   onClearResume,
@@ -172,57 +164,6 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
                   : 'bg-[var(--bg-2)] border-[var(--line)]'
               }`}
               {...tvProps({ id: `set-intro-${opt.id}`, zone: 'main', group: 'set-intro' })}
-            >
-              <div>
-                <div className="font-bold text-white text-[0.98rem]">{opt.title}</div>
-                <div className="text-[0.8rem] text-[var(--text-3)] mt-1">{opt.desc}</div>
-              </div>
-              <span
-                className={`w-7 h-7 rounded-full grid place-items-center shrink-0 ${
-                  active ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-3)] text-transparent'
-                }`}
-              >
-                <Check className="w-4 h-4 stroke-[3]" />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-
-    {/* Player Engine */}
-    <section className="flex flex-col gap-3">
-      <h2 className="text-[1.1rem] font-bold text-white flex items-center gap-2">
-        <Zap className="w-5 h-5 text-[var(--accent)]" />
-        محرك المشغل الداخلي
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 px-1">
-        {[
-          {
-            id: 'exoplayer' as PlayerEngine,
-            title: 'ExoPlayer الأصلي (Android TV)',
-            desc: nativePlayerAvailable
-              ? 'موصى به للتلفاز: فك تشفير بالعتاد، ثبات عالٍ لبثوث IPTV وXtream، وتحكم أصلي بالريموت.'
-              : 'مُفعّل تلقائياً داخل تطبيق Android TV APK (غير متاح داخل متصفح الويب).',
-          },
-          {
-            id: 'web' as PlayerEngine,
-            title: 'مشغل الويب الداخلي (hls.js)',
-            desc: 'يعمل داخل المتصفح والتطبيق ويدعم مازج الصوت الإضافي.',
-          },
-        ].map((opt) => {
-          const active = playerEngine === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onPlayerEngineChange(opt.id)}
-              className={`p-5 rounded-3xl border text-right flex items-start justify-between gap-4 ${
-                active
-                  ? 'bg-[var(--accent)]/14 border-[var(--accent)]'
-                  : 'bg-[var(--bg-2)] border-[var(--line)]'
-              }`}
-              {...tvProps({ id: `set-eng-${opt.id}`, zone: 'main', group: 'set-eng' })}
             >
               <div>
                 <div className="font-bold text-white text-[0.98rem]">{opt.title}</div>

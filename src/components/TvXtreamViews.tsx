@@ -490,11 +490,13 @@ export const TvXtreamVodDetailScreen: React.FC<{
             src={backdrop}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-26 blur-xl scale-105 pointer-events-none"
+            className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/82 to-[#0A0A0D]/35 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/88 to-[#0A0A0D]/52 pointer-events-none" />
 
         <div className="relative z-10 p-8 lg:p-10 flex flex-col md:flex-row gap-8 items-start">
           <div className="w-44 lg:w-56 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-white/15 shadow-2xl grid place-items-center">
@@ -634,11 +636,13 @@ export const TvXtreamSeriesDetailScreen: React.FC<{
             src={backdrop}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-26 blur-xl scale-105 pointer-events-none"
+            className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/82 to-[#0A0A0D]/35 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0D] via-[#0A0A0D]/88 to-[#0A0A0D]/52 pointer-events-none" />
 
         <div className="relative z-10 p-8 lg:p-10 flex flex-col md:flex-row gap-8 items-start">
           <div className="w-40 lg:w-52 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-white/15 shadow-2xl grid place-items-center">

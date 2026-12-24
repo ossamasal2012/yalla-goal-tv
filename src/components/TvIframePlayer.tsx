@@ -35,13 +35,13 @@ export const TvIframePlayer: React.FC<TvIframePlayerProps> = ({
     >
       {/* Floating TV-accessible Top Bar */}
       <div className="absolute top-5 right-5 left-5 z-20 flex items-center justify-between gap-4 pointer-events-none">
-        <div className="px-5 py-2.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white font-bold text-[0.92rem] truncate max-w-md pointer-events-auto">
+        <div className="px-5 py-2.5 rounded-full bg-black/88 border border-white/15 text-white font-bold text-[0.92rem] truncate max-w-md pointer-events-auto">
           {request.title}
         </div>
 
         <div className="flex items-center gap-2.5 pointer-events-auto">
           {request.servers && request.servers.length > 1 && (
-            <div className="flex items-center gap-1.5 bg-black/75 backdrop-blur-md border border-white/15 rounded-full p-1">
+            <div className="flex items-center gap-1.5 bg-black/88 border border-white/15 rounded-full p-1">
               {request.servers.slice(0, 4).map((srv, sIdx) => (
                 <button
                   key={`${srv.url}-${sIdx}`}

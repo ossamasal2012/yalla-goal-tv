@@ -69,7 +69,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({ mode, onFinish }) =>
             onError={finish}
             className="w-full h-full object-contain"
           />
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-black/55 backdrop-blur-sm text-[0.8rem] text-white/80 font-bold">
+          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-black/82 text-[0.8rem] text-white/85 font-bold">
             اضغط OK للتخطي
           </div>
         </div>

@@ -1,4 +1,16 @@
-import type { PlayRequest } from '../types';
+import type { Channel, PlayRequest } from '../types';
+
+export interface NativeAudioEntry {
+  name: string;
+  url: string;
+}
+
+export interface NativeAudioCatalog {
+  radio: NativeAudioEntry[];
+  quran: NativeAudioEntry[];
+  poems: NativeAudioEntry[];
+  live: NativeAudioEntry[];
+}
 
 interface YallaTvBridgeInterface {
   isNativePlayerAvailable?: () => boolean;
@@ -9,12 +21,9 @@ interface YallaTvBridgeInterface {
 declare global {
   interface Window {
     YallaTV?: YallaTvBridgeInterface;
+    __ygToggleFavorite?: (channelName: string) => void;
   }
 }
-
-export type PlayerEngine = 'exoplayer' | 'web';
-
-const ENGINE_KEY = 'yalla_tv_player_engine';
 
 export function isNativeExoPlayerAvailable(): boolean {
   try {
@@ -24,25 +33,31 @@ export function isNativeExoPlayerAvailable(): boolean {
   }
 }
 
-export function loadPlayerEngine(): PlayerEngine {
-  try {
-    const saved = localStorage.getItem(ENGINE_KEY);
-    if (saved === 'web' || saved === 'exoplayer') return saved;
-  } catch {
-    // ignore
+function packCatalog(list: Channel[], limit = 40): NativeAudioEntry[] {
+  const out: NativeAudioEntry[] = [];
+  for (let i = 0; i < list.length && out.length < limit; i++) {
+    const ch = list[i];
+    const direct = ch.servers.find((s) => s.type === 'v' && s.url);
+    if (direct) {
+      out.push({ name: ch.name, url: direct.url });
+    }
   }
-  return 'exoplayer';
+  return out;
 }
 
-export function savePlayerEngine(engine: PlayerEngine): void {
-  try {
-    localStorage.setItem(ENGINE_KEY, engine);
-  } catch {
-    // ignore
+export function launchNativeExoPlayer(
+  req: PlayRequest,
+  opts?: {
+    isFav?: boolean;
+    channelName?: string;
+    audioCatalog?: {
+      radio: Channel[];
+      quran: Channel[];
+      poems: Channel[];
+      live: Channel[];
+    };
   }
-}
-
-export function launchNativeExoPlayer(req: PlayRequest): boolean {
+): boolean {
   if (!isNativeExoPlayerAvailable() || !window.YallaTV?.playNative) return false;
   try {
     const payload = JSON.stringify({
@@ -55,7 +70,17 @@ export function launchNativeExoPlayer(req: PlayRequest): boolean {
       isLive: Boolean(req.isLive),
       isAudio: Boolean(req.isAudio),
       isQuran: Boolean(req.isQuran),
+      isFav: Boolean(opts?.isFav),
+      channelName: opts?.channelName || req.channelMeta?.name || '',
       resumeKey: req.resumeKey || '',
+      audioCatalog: opts?.audioCatalog
+        ? {
+            radio: packCatalog(opts.audioCatalog.radio, 40),
+            quran: packCatalog(opts.audioCatalog.quran, 50),
+            poems: packCatalog(opts.audioCatalog.poems, 40),
+            live: packCatalog(opts.audioCatalog.live, 40),
+          }
+        : undefined,
     });
     window.YallaTV.playNative(payload);
     return true;

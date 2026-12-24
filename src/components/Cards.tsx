@@ -17,7 +17,7 @@ interface TvChannelCardProps {
   wide?: boolean;
 }
 
-export const TvChannelCard: React.FC<TvChannelCardProps> = ({
+export const TvChannelCard: React.FC<TvChannelCardProps> = React.memo(({
   channel,
   id,
   group,
@@ -33,7 +33,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
     <button
       type="button"
       onClick={onSelect}
-      className={`group text-right rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-[var(--line)] flex flex-col shrink-0 ${
+      className={`tv-card-contain group text-right rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-[var(--line)] flex flex-col shrink-0 ${
         wide ? 'w-[14.5rem]' : 'w-full'
       } ${isPlaying ? 'ring-2 ring-[var(--accent)]' : ''}`}
       {...tvProps({ id, zone: 'main', group, prefer })}
@@ -43,12 +43,13 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
           channel.name
         )}`}
       >
-        <div className="h-[62%] aspect-square rounded-xl bg-white shadow-xl grid place-items-center overflow-hidden p-1.5">
+        <div className="h-[62%] aspect-square rounded-xl bg-white grid place-items-center overflow-hidden p-1.5">
           {channel.logo && !imgErr ? (
             <img
               src={channel.logo}
               alt={channel.name}
               loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgErr(true)}
               className="w-full h-full object-contain"
@@ -61,7 +62,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
         </div>
 
         {/* Live / Playing indicator */}
-        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/80 text-[0.68rem] font-bold text-white">
+        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/82 text-[0.68rem] font-bold text-white">
           {isPlaying ? (
             <>
               <EqualizerBars color="#FF7A1A" />
@@ -83,7 +84,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
         {/* Favorite Star */}
         {isFav && (
           <span
-            className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-black/65 grid place-items-center text-[var(--gold)]"
+            className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-black/75 grid place-items-center text-[var(--gold)]"
             title="في المفضلة"
           >
             <Star className="w-3.5 h-3.5 fill-current" />
@@ -92,7 +93,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
 
         {/* Server count */}
         {channel.servers.length > 1 && (
-          <span className="absolute bottom-2 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/65 text-[0.65rem] font-bold text-[var(--text-2)]">
+          <span className="absolute bottom-2 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-[0.65rem] font-bold text-[var(--text-2)]">
             <Server className="w-3 h-3" />
             {channel.servers.length}
           </span>
@@ -105,7 +106,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
       </div>
     </button>
   );
-};
+});
 
 export const TvChannelRow: React.FC<{
   channel: Channel;
@@ -115,14 +116,14 @@ export const TvChannelRow: React.FC<{
   isFav?: boolean;
   isPlaying?: boolean;
   onSelect: () => void;
-}> = ({ channel, id, group, prefer, isFav, isPlaying, onSelect }) => {
+}> = React.memo(({ channel, id, group, prefer, isFav, isPlaying, onSelect }) => {
   const [imgErr, setImgErr] = useState(false);
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full flex items-center gap-4 px-4 py-3 rounded-2xl bg-[var(--bg-2)] border border-[var(--line)] text-right ${
+      className={`tv-card-contain w-full flex items-center gap-4 px-4 py-3 rounded-2xl bg-[var(--bg-2)] border border-[var(--line)] text-right ${
         isPlaying ? 'bg-[rgba(255,122,26,0.14)] border-[var(--accent)]' : ''
       }`}
       {...tvProps({ id, zone: 'main', group, prefer })}
@@ -137,6 +138,7 @@ export const TvChannelRow: React.FC<{
             src={channel.logo}
             alt={channel.name}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgErr(true)}
             className="w-full h-full object-contain"
@@ -166,7 +168,7 @@ export const TvChannelRow: React.FC<{
       </div>
     </button>
   );
-};
+});
 
 interface TvPosterCardProps {
   title: string;
@@ -182,7 +184,7 @@ interface TvPosterCardProps {
   inRail?: boolean;
 }
 
-export const TvPosterCard: React.FC<TvPosterCardProps> = ({
+export const TvPosterCard: React.FC<TvPosterCardProps> = React.memo(({
   title,
   poster,
   year,
@@ -201,7 +203,7 @@ export const TvPosterCard: React.FC<TvPosterCardProps> = ({
     <button
       type="button"
       onClick={onSelect}
-      className={`text-right rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-[var(--line)] flex flex-col shrink-0 ${
+      className={`tv-card-contain text-right rounded-2xl overflow-hidden bg-[var(--bg-2)] border border-[var(--line)] flex flex-col shrink-0 ${
         inRail ? 'w-[11.2rem]' : 'w-full'
       }`}
       {...tvProps({ id, zone: 'main', group, prefer })}
@@ -212,6 +214,7 @@ export const TvPosterCard: React.FC<TvPosterCardProps> = ({
             src={poster}
             alt={title}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgErr(true)}
             className="w-full h-full object-cover"
@@ -228,7 +231,7 @@ export const TvPosterCard: React.FC<TvPosterCardProps> = ({
 
         {rank !== undefined && (
           <span
-            className="absolute bottom-1 right-2 font-display text-[3rem] leading-none text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]"
+            className="absolute bottom-1 right-2 font-display text-[3rem] leading-none text-white [text-shadow:0_4px_12px_rgba(0,0,0,0.9)]"
             style={{ WebkitTextStroke: '1.5px rgba(255,122,26,0.7)' }}
           >
             {rank}
@@ -236,7 +239,7 @@ export const TvPosterCard: React.FC<TvPosterCardProps> = ({
         )}
 
         {rate && rate > 0 ? (
-          <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/75 text-[0.7rem] font-bold text-[var(--gold)]">
+          <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/80 text-[0.7rem] font-bold text-[var(--gold)]">
             <Star className="w-3 h-3 fill-current" />
             {rate.toFixed(1)}
           </span>
@@ -259,7 +262,7 @@ export const TvPosterCard: React.FC<TvPosterCardProps> = ({
       </div>
     </button>
   );
-};
+});
 
 export const TvQuranCard: React.FC<{
   channel: Channel;
@@ -270,11 +273,11 @@ export const TvQuranCard: React.FC<{
   isPlaying?: boolean;
   onSelect: () => void;
   inRail?: boolean;
-}> = ({ channel, id, group, prefer, isFav, isPlaying, onSelect, inRail = true }) => (
+}> = React.memo(({ channel, id, group, prefer, isFav, isPlaying, onSelect, inRail = true }) => (
   <button
     type="button"
     onClick={onSelect}
-    className={`quran-surface tv-focus-gold text-right rounded-2xl p-4 flex flex-col justify-between min-h-[7.6rem] shrink-0 overflow-hidden ${
+    className={`tv-card-contain quran-surface tv-focus-gold text-right rounded-2xl p-4 flex flex-col justify-between min-h-[7.6rem] shrink-0 overflow-hidden ${
       inRail ? 'w-[14.2rem]' : 'w-full'
     } ${isPlaying ? 'ring-2 ring-[#F6D98A]' : ''}`}
     {...tvProps({ id, zone: 'main', group, prefer })}
@@ -292,7 +295,7 @@ export const TvQuranCard: React.FC<{
       <div className="text-[0.7rem] text-[#F6D98A]/75 mt-1">{channel.category || 'تلاوات مباركة'}</div>
     </div>
   </button>
-);
+));
 
 export const TvSectionHeader: React.FC<{
   title: string;
