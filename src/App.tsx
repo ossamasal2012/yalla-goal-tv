@@ -303,9 +303,11 @@ export function App() {
   const pushRoute = useCallback(
     (next: ScreenRoute) => {
       const curEl = getCurrentFocusedElement();
-      if (curEl?.dataset.tvId) {
+      if (curEl?.dataset.tvId && !curEl.dataset.tvId.startsWith('nav-')) {
         rememberFocus(`route:${routeKey(currentRoute)}`, curEl.dataset.tvId);
       }
+      setSidebarFocused(false);
+      focusMainAfterTabRef.current = true;
       setNavStack((prev) => [...prev, next]);
       mainScrollRef.current?.scrollTo({ top: 0 });
     },
@@ -336,12 +338,18 @@ export function App() {
     if (navStack.length <= 1) return false;
     const prevRoute = navStack[navStack.length - 2];
     const restoreId = getRememberedFocus(`route:${routeKey(prevRoute)}`);
+    const safeRestoreId = restoreId && !restoreId.startsWith('nav-') ? restoreId : undefined;
+    setSidebarFocused(false);
     setNavStack((prev) => prev.slice(0, -1));
-    window.setTimeout(() => ensureFocus(restoreId), 70);
+    window.setTimeout(() => {
+      if (!safeRestoreId || !ensureFocus(safeRestoreId, false)) {
+        focusFirstInMain(false);
+      }
+    }, 60);
     return true;
   }, [navStack]);
 
-  // Restore focus when route changes
+  // Restore focus when route changes (always into main content, never popping sidebar open)
   useEffect(() => {
     if (showIntro || !unlocked || playerReq || iframeReq || chooser) return;
     if (focusMainAfterTabRef.current) {
@@ -356,7 +364,11 @@ export function App() {
     }
     const restoreId = getRememberedFocus(`route:${routeKey(currentRoute)}`);
     const safeRestoreId = restoreId && !restoreId.startsWith('nav-') ? restoreId : undefined;
-    const t = window.setTimeout(() => ensureFocus(safeRestoreId), 80);
+    const t = window.setTimeout(() => {
+      if (!ensureFocus(safeRestoreId, false)) {
+        focusFirstInMain(false);
+      }
+    }, 70);
     return () => window.clearTimeout(t);
   }, [currentRoute, showIntro, unlocked, playerReq, iframeReq, chooser]);
 
@@ -453,13 +465,17 @@ export function App() {
       }
       const isAudio = ch.kind === 'quran' || ch.kind === 'radio' || ch.kind === 'poems';
       const isQuran = ch.kind === 'quran' || isQuranTitle(ch.name);
+      const firstUrl = ch.servers[0]?.url || '';
+      const isFinitePoem =
+        ch.kind === 'poems' && /\.(mp3|webm|m4a|ogg|wav|flac)(\?|$)/i.test(firstUrl);
+      const isLiveStream = !isFinitePoem;
       if (ch.servers.length > 1) {
         savedReturnFocusRef.current = getCurrentFocusedElement()?.dataset.tvId;
         setChooser({
           title: ch.name,
           subtitle: ch.category,
           servers: ch.servers,
-          isLive: true,
+          isLive: isLiveStream,
           isAudio,
           isQuran,
           logo: ch.logo,
@@ -468,7 +484,7 @@ export function App() {
       } else {
         playServerSource(ch.name, ch.servers[0], ch.servers, 0, {
           subtitle: ch.category,
-          isLive: true,
+          isLive: isLiveStream,
           isAudio,
           isQuran,
           logo: ch.logo,
@@ -530,24 +546,32 @@ export function App() {
     [pushRoute]
   );
 
-  // Close overlays and restore exact card focus
+  // Close overlays and restore exact card focus (never auto-expanding sidebar)
+  const restoreReturnFocus = useCallback(() => {
+    setSidebarFocused(false);
+    const id = savedReturnFocusRef.current;
+    const safeId = id && !id.startsWith('nav-') ? id : undefined;
+    window.setTimeout(() => {
+      if (!safeId || !ensureFocus(safeId, false)) {
+        focusFirstInMain(false);
+      }
+    }, 60);
+  }, []);
+
   const closePlayer = useCallback(() => {
     setPlayerReq(null);
-    const id = savedReturnFocusRef.current;
-    window.setTimeout(() => ensureFocus(id), 80);
-  }, []);
+    restoreReturnFocus();
+  }, [restoreReturnFocus]);
 
   const closeIframe = useCallback(() => {
     setIframeReq(null);
-    const id = savedReturnFocusRef.current;
-    window.setTimeout(() => ensureFocus(id), 80);
-  }, []);
+    restoreReturnFocus();
+  }, [restoreReturnFocus]);
 
   const closeChooser = useCallback(() => {
     setChooser(null);
-    const id = savedReturnFocusRef.current;
-    window.setTimeout(() => ensureFocus(id), 60);
-  }, []);
+    restoreReturnFocus();
+  }, [restoreReturnFocus]);
 
   // Global Back Button Priority Chain (Android TV BACK / ESC / Backspace)
   const handleBack = useCallback(() => {
@@ -582,24 +606,50 @@ export function App() {
     return true;
   }, [showIntro, iframeReq, playerReq, chooser, popRoute, currentRoute.screen, replaceTopTab, closeIframe, closePlayer, closeChooser, notify]);
 
+  const handleMediaKey = useCallback(
+    (action: 'playpause' | 'play' | 'pause' | 'rw' | 'ff' | 'mute') => {
+      if (!playerReq) return false;
+      window.dispatchEvent(new CustomEvent('yg-player-media', { detail: action }));
+      return true;
+    },
+    [playerReq]
+  );
+
+  const handleDirectionOverride = useCallback(
+    (dir: 'up' | 'down' | 'left' | 'right', current: HTMLElement | null) => {
+      if (!playerReq) return false;
+      const ev = new CustomEvent('yg-player-dir', {
+        cancelable: true,
+        detail: { dir, tvId: current?.dataset.tvId },
+      });
+      window.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    },
+    [playerReq]
+  );
+
   // Wire Spatial Navigation Engine
   useEffect(() => {
     initSpatialNav({
       onBack: handleBack,
+      onMediaKey: handleMediaKey,
+      onDirectionOverride: handleDirectionOverride,
       onFocusChange: (el) => {
         setSidebarFocused(el?.dataset.tvZone === 'sidebar');
       },
     });
-  }, [handleBack]);
+  }, [handleBack, handleMediaKey, handleDirectionOverride]);
 
   useEffect(() => {
     updateSpatialNavConfig({
       onBack: handleBack,
+      onMediaKey: handleMediaKey,
+      onDirectionOverride: handleDirectionOverride,
       onFocusChange: (el) => {
         setSidebarFocused(el?.dataset.tvZone === 'sidebar');
       },
     });
-  }, [handleBack]);
+  }, [handleBack, handleMediaKey, handleDirectionOverride]);
 
   // Active Sidebar Tab calculation
   const activeTab = useMemo<NavTabId>(() => {

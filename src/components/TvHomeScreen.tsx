@@ -253,7 +253,7 @@ export const TvHomeScreen: React.FC<TvHomeScreenProps> = ({
         <section
           onFocusCapture={() => setHeroFocused(true)}
           onBlurCapture={() => setHeroFocused(false)}
-          className="relative w-full min-h-[22rem] lg:min-h-[25rem] rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)] flex items-end"
+          className="relative w-full h-[22rem] lg:h-[25rem] rounded-[2rem] overflow-hidden border border-[var(--line-2)] bg-[var(--bg-1)] flex items-center"
         >
           {/* Ambient Blurred Backdrop */}
           {activeSlide.image && (

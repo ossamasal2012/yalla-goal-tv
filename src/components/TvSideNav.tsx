@@ -82,10 +82,10 @@ export const TvSideNav: React.FC<TvSideNavProps> = ({
   return (
     <aside
       aria-label="التنقل الرئيسي للتلفاز"
-      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-between py-3.5 border-l border-[var(--line)] transition-all duration-200 ease-out ${
+      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col justify-between py-3.5 border-l border-[var(--line)] transition-[width,background-color] duration-140 ease-out ${
         expanded
-          ? 'w-[var(--rail-expanded)] bg-[#0E0E14]/98 shadow-[-24px_0_60px_rgba(0,0,0,0.8)]'
-          : 'w-[var(--rail-collapsed)] bg-[#0C0C10]/95'
+          ? 'w-[var(--rail-expanded)] bg-[#0E0E14] shadow-[-12px_0_32px_rgba(0,0,0,0.65)]'
+          : 'w-[var(--rail-collapsed)] bg-[#0C0C10]'
       }`}
     >
       {/* Top Brand — Original Yalla Goal Icon (icon.png) */}

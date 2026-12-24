@@ -61,7 +61,7 @@ export const TvChannelCard: React.FC<TvChannelCardProps> = ({
         </div>
 
         {/* Live / Playing indicator */}
-        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-sm text-[0.68rem] font-bold text-white">
+        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/80 text-[0.68rem] font-bold text-white">
           {isPlaying ? (
             <>
               <EqualizerBars color="#FF7A1A" />
@@ -111,10 +111,11 @@ export const TvChannelRow: React.FC<{
   channel: Channel;
   id?: string;
   group?: string;
+  prefer?: boolean;
   isFav?: boolean;
   isPlaying?: boolean;
   onSelect: () => void;
-}> = ({ channel, id, group, isFav, isPlaying, onSelect }) => {
+}> = ({ channel, id, group, prefer, isFav, isPlaying, onSelect }) => {
   const [imgErr, setImgErr] = useState(false);
 
   return (
@@ -124,7 +125,7 @@ export const TvChannelRow: React.FC<{
       className={`w-full flex items-center gap-4 px-4 py-3 rounded-2xl bg-[var(--bg-2)] border border-[var(--line)] text-right ${
         isPlaying ? 'bg-[rgba(255,122,26,0.14)] border-[var(--accent)]' : ''
       }`}
-      {...tvProps({ id, zone: 'main', group })}
+      {...tvProps({ id, zone: 'main', group, prefer })}
     >
       <div
         className={`w-14 h-14 rounded-xl shrink-0 grid place-items-center overflow-hidden p-1 ${
@@ -264,18 +265,19 @@ export const TvQuranCard: React.FC<{
   channel: Channel;
   id?: string;
   group?: string;
+  prefer?: boolean;
   isFav?: boolean;
   isPlaying?: boolean;
   onSelect: () => void;
   inRail?: boolean;
-}> = ({ channel, id, group, isFav, isPlaying, onSelect, inRail = true }) => (
+}> = ({ channel, id, group, prefer, isFav, isPlaying, onSelect, inRail = true }) => (
   <button
     type="button"
     onClick={onSelect}
     className={`quran-surface tv-focus-gold text-right rounded-2xl p-4 flex flex-col justify-between min-h-[7.6rem] shrink-0 overflow-hidden ${
       inRail ? 'w-[14.2rem]' : 'w-full'
     } ${isPlaying ? 'ring-2 ring-[#F6D98A]' : ''}`}
-    {...tvProps({ id, zone: 'main', group })}
+    {...tvProps({ id, zone: 'main', group, prefer })}
   >
     <div className="flex items-start justify-between w-full">
       <span className="w-10 h-10 rounded-full bg-black/30 border border-[#F6D98A]/40 grid place-items-center text-[#F6D98A]">

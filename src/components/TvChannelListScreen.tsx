@@ -197,6 +197,7 @@ export const TvChannelListScreen: React.FC<TvChannelListScreenProps> = ({
               key={ch.id}
               id={`ch-${kind}-${ch.id}`}
               group={`${kind}-grid`}
+              prefer={idx === 0}
               channel={ch}
               inRail={false}
               isFav={favorites.includes(ch.name)}
@@ -207,11 +208,12 @@ export const TvChannelListScreen: React.FC<TvChannelListScreenProps> = ({
         </div>
       ) : displayMode === 'text' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 px-1">
-          {visibleItems.map((ch) => (
+          {visibleItems.map((ch, idx) => (
             <TvChannelRow
               key={ch.id}
               id={`ch-${kind}-${ch.id}`}
               group={`${kind}-list`}
+              prefer={idx === 0}
               channel={ch}
               isFav={favorites.includes(ch.name)}
               isPlaying={playingName === ch.name}

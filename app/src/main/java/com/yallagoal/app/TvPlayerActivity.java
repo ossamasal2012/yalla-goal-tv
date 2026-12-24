@@ -140,6 +140,7 @@ public class TvPlayerActivity extends AppCompatActivity {
 
     private final Runnable hideControlsTask = () -> {
         if (errorOverlay.getVisibility() == View.VISIBLE || isAudio || isScrubbing) return;
+        if (player != null && !player.isPlaying()) return;
         setControlsVisible(false);
     };
 
@@ -399,10 +400,11 @@ public class TvPlayerActivity extends AppCompatActivity {
                 new int[]{Color.argb(235, 0, 0, 0), Color.TRANSPARENT}
         ));
 
-        // VOD Seek Row
+        // VOD Seek Row (always LTR so D-Pad Right = forward, Left = rewind)
         if (!isLive) {
             LinearLayout seekRow = new LinearLayout(this);
             seekRow.setOrientation(LinearLayout.HORIZONTAL);
+            seekRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             seekRow.setGravity(Gravity.CENTER_VERTICAL);
             seekRow.setPadding(0, 0, 0, dp(12));
 
@@ -415,14 +417,29 @@ public class TvPlayerActivity extends AppCompatActivity {
 
             seekBar = new SeekBar(this);
             seekBar.setMax(1000);
+            seekBar.setKeyProgressIncrement(20);
+            seekBar.setFocusable(true);
+            seekBar.setBackground(null);
+            seekBar.setPadding(dp(8), dp(12), dp(8), dp(12));
             seekBar.setProgressTintList(ColorStateList.valueOf(COLOR_ACCENT));
             seekBar.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
+            seekBar.setOnFocusChangeListener((v, hasFocus) -> {
+                v.animate()
+                        .scaleY(hasFocus ? 1.45f : 1.0f)
+                        .setDuration(150)
+                        .start();
+                seekBar.setThumbTintList(ColorStateList.valueOf(hasFocus ? COLOR_ACCENT : Color.WHITE));
+                if (hasFocus) scheduleHideControls();
+            });
             seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                    if (fromUser && player != null && player.getDuration() > 0) {
+                    if (fromUser && player != null && player.getDuration() > 0 && player.getDuration() != C.TIME_UNSET) {
                         long target = (player.getDuration() * progress) / 1000L;
                         currentTimeTv.setText(formatMs(target));
+                        if (!isScrubbing) {
+                            player.seekTo(target);
+                        }
                     }
                 }
 
@@ -435,17 +452,18 @@ public class TvPlayerActivity extends AppCompatActivity {
                 @Override
                 public void onStopTrackingTouch(SeekBar sb) {
                     isScrubbing = false;
-                    if (player != null && player.getDuration() > 0) {
+                    if (player != null && player.getDuration() > 0 && player.getDuration() != C.TIME_UNSET) {
                         long target = (player.getDuration() * sb.getProgress()) / 1000L;
                         player.seekTo(target);
+                        currentTimeTv.setText(formatMs(target));
                     }
                     scheduleHideControls();
                 }
             });
             LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            sbLp.leftMargin = dp(12);
-            sbLp.rightMargin = dp(12);
+            sbLp.leftMargin = dp(10);
+            sbLp.rightMargin = dp(10);
             seekRow.addView(seekBar, sbLp);
 
             durationTv = new TextView(this);
@@ -591,6 +609,12 @@ public class TvPlayerActivity extends AppCompatActivity {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 updatePlayPauseLabel();
+                if (!isPlaying && errorOverlay.getVisibility() != View.VISIBLE) {
+                    uiHandler.removeCallbacks(hideControlsTask);
+                    setControlsVisible(true);
+                } else if (isPlaying) {
+                    scheduleHideControls();
+                }
             }
 
             @Override
@@ -710,10 +734,19 @@ public class TvPlayerActivity extends AppCompatActivity {
 
     private void togglePlayPause() {
         if (player == null) return;
-        if (player.isPlaying()) player.pause();
+        boolean wasPlaying = player.isPlaying();
+        if (wasPlaying) player.pause();
         else player.play();
         updatePlayPauseLabel();
         setControlsVisible(true);
+        if (playPauseBtn != null) {
+            playPauseBtn.post(() -> playPauseBtn.requestFocus());
+        }
+        if (wasPlaying) {
+            uiHandler.removeCallbacks(hideControlsTask);
+        } else {
+            scheduleHideControls();
+        }
     }
 
     private void updatePlayPauseLabel() {
@@ -727,6 +760,12 @@ public class TvPlayerActivity extends AppCompatActivity {
         long dur = player.getDuration();
         if (dur > 0 && dur != C.TIME_UNSET) target = Math.min(target, dur);
         player.seekTo(target);
+        if (seekBar != null && dur > 0 && dur != C.TIME_UNSET) {
+            seekBar.setProgress((int) ((target * 1000L) / dur));
+        }
+        if (currentTimeTv != null) {
+            currentTimeTv.setText(formatMs(target));
+        }
         setControlsVisible(true);
     }
 
@@ -748,11 +787,18 @@ public class TvPlayerActivity extends AppCompatActivity {
     }
 
     private void setControlsVisible(boolean visible) {
+        boolean wasVisible = controlsVisible;
         controlsVisible = visible;
         controlsOverlay.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (visible) {
-            if (playPauseBtn != null && !controlsOverlay.hasFocus()) {
+            // Always focus playPauseBtn when controls reappear so Android never defaults to the top Back/Exit button
+            if (playPauseBtn != null && !wasVisible) {
                 playPauseBtn.requestFocus();
+                playPauseBtn.post(() -> {
+                    if (controlsVisible && playPauseBtn != null) {
+                        playPauseBtn.requestFocus();
+                    }
+                });
             }
             scheduleHideControls();
         } else {
@@ -762,6 +808,7 @@ public class TvPlayerActivity extends AppCompatActivity {
 
     private void scheduleHideControls() {
         uiHandler.removeCallbacks(hideControlsTask);
+        if (player != null && !player.isPlaying()) return;
         if (!isAudio && !isScrubbing && errorOverlay.getVisibility() != View.VISIBLE) {
             uiHandler.postDelayed(hideControlsTask, 5500);
         }
@@ -827,12 +874,17 @@ public class TvPlayerActivity extends AppCompatActivity {
             }
             if (code == KeyEvent.KEYCODE_MEDIA_PLAY && player != null) {
                 player.play();
+                updatePlayPauseLabel();
                 setControlsVisible(true);
+                if (playPauseBtn != null) playPauseBtn.post(() -> playPauseBtn.requestFocus());
                 return true;
             }
             if (code == KeyEvent.KEYCODE_MEDIA_PAUSE && player != null) {
                 player.pause();
+                updatePlayPauseLabel();
                 setControlsVisible(true);
+                uiHandler.removeCallbacks(hideControlsTask);
+                if (playPauseBtn != null) playPauseBtn.post(() -> playPauseBtn.requestFocus());
                 return true;
             }
             if (code == KeyEvent.KEYCODE_MEDIA_REWIND) {
@@ -842,6 +894,22 @@ public class TvPlayerActivity extends AppCompatActivity {
             if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
                 seekBy(10_000);
                 return true;
+            }
+            if (controlsVisible && !isLive && seekBar != null && seekBar.hasFocus()) {
+                long step = event.getRepeatCount() > 3 ? 25_000L : 10_000L;
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    seekBy(-step);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    seekBy(step);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                        || code == KeyEvent.KEYCODE_SPACE) {
+                    togglePlayPause();
+                    return true;
+                }
             }
             if (!controlsVisible && errorOverlay.getVisibility() != View.VISIBLE) {
                 if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER

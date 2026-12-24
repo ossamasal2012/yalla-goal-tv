@@ -43,7 +43,7 @@ import {
   isQuranTitle,
   resolveStreamUrl,
 } from '../lib/utils';
-import { ensureFocus, tvProps } from '../lib/spatialNav';
+import { ensureFocus, focusById, getCurrentFocusedElement, tvProps } from '../lib/spatialNav';
 import { EqualizerBars } from './Icons';
 
 interface TvPlayerProps {
@@ -115,31 +115,42 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
   const isAudioOnly = Boolean(request.isAudio || isQuran || isAudioUrl(activeUrl));
   const isLive = Boolean(request.isLive || duration === Infinity || (duration === 0 && !request.resumeKey));
 
-  // Controls visibility helper
+  // Controls visibility helper (never auto-hide while paused!)
   const showControls = useCallback(
     (autoHide = true) => {
       setControlsVisible(true);
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-      if (autoHide && panel === 'none' && !errorMsg && !isAudioOnly) {
+      const isPaused = Boolean(videoRef.current?.paused);
+      if (autoHide && !isPaused && panel === 'none' && !errorMsg && !isAudioOnly) {
         hideTimerRef.current = window.setTimeout(() => {
-          setControlsVisible(false);
+          if (!videoRef.current?.paused) {
+            setControlsVisible(false);
+          }
         }, 5500);
       }
     },
     [panel, errorMsg, isAudioOnly]
   );
 
-  // Focus Play/Pause or Error Retry when controls open
+  // Focus Play/Pause immediately when controls open (never jump to Exit/Back button!)
   useEffect(() => {
-    if (errorMsg) {
-      window.setTimeout(() => ensureFocus('player-retry'), 40);
-    } else if (panel === 'servers') {
-      window.setTimeout(() => ensureFocus(`player-srv-${serverIdx}`), 40);
-    } else if (panel === 'mixer') {
-      window.setTimeout(() => ensureFocus('mixer-close'), 40);
-    } else if (controlsVisible) {
-      window.setTimeout(() => ensureFocus('player-playpause'), 40);
-    }
+    let cancelled = false;
+    const raf = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      if (errorMsg) {
+        focusById('player-retry', false) || ensureFocus('player-retry', false);
+      } else if (panel === 'servers') {
+        focusById(`player-srv-${serverIdx}`, false) || ensureFocus(`player-srv-${serverIdx}`, false);
+      } else if (panel === 'mixer') {
+        focusById('mixer-close', false) || ensureFocus('mixer-close', false);
+      } else if (controlsVisible) {
+        focusById('player-playpause', false) || ensureFocus('player-playpause', false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+    };
   }, [errorMsg, panel, controlsVisible, serverIdx]);
 
   // Load saved extra audio profile
@@ -335,22 +346,49 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
     if (!v) return;
     if (v.paused) {
       v.play().catch(() => {});
+      showControls(true);
     } else {
       v.pause();
+      showControls(false);
     }
-    showControls(true);
+    window.requestAnimationFrame(() => focusById('player-playpause', false));
   }, [showControls]);
 
   const seekBy = useCallback(
     (delta: number) => {
       const v = videoRef.current;
       if (!v || isLive) return;
-      const target = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + delta));
-      v.currentTime = target;
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+      const maxPos = dur > 0 ? Math.max(0, dur - 0.25) : Infinity;
+      const target = Math.max(0, Math.min(maxPos, v.currentTime + delta));
+      try {
+        v.currentTime = target;
+      } catch {
+        // ignore if metadata not yet seekable
+      }
       setCurrentTime(target);
       showControls(true);
     },
     [isLive, showControls]
+  );
+
+  const seekToFraction = useCallback(
+    (fraction: number) => {
+      const v = videoRef.current;
+      if (!v || isLive) return;
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : duration;
+      if (!Number.isFinite(dur) || dur <= 0) return;
+      const pct = Math.max(0, Math.min(1, fraction));
+      const target = Math.max(0, Math.min(dur - 0.25, pct * dur));
+      try {
+        v.currentTime = target;
+      } catch {
+        // ignore if not seekable
+      }
+      setCurrentTime(target);
+      showControls(true);
+    },
+    [isLive, duration, showControls]
   );
 
   const cycleAspect = () => {
@@ -437,30 +475,85 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
     onNotify('تم إزالة الصوت الإضافي', 'info');
   };
 
-  // Player-local key handling for controls wake & BACK hierarchy
+  // Player-local key handling for Enter/Space wake & toggle on the seekbar
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(e.key)) {
-        if (!controlsVisible && panel === 'none' && !errorMsg) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (e.key === 'Enter' || e.key === ' ') {
-            togglePlay();
-          } else if (e.key === 'ArrowLeft' && !isLive) {
-            seekBy(-10);
-          } else if (e.key === 'ArrowRight' && !isLive) {
-            seekBy(10);
-          } else {
-            showControls(true);
-          }
-          return;
-        }
-        showControls(true);
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!controlsVisible && panel === 'none' && !errorMsg) {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlay();
+        return;
       }
+      const focusedEl = getCurrentFocusedElement();
+      if (focusedEl?.dataset.tvId === 'player-seekbar' && panel === 'none' && !errorMsg) {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlay();
+        return;
+      }
+      showControls(true);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [controlsVisible, panel, errorMsg, isLive, seekBy, showControls, togglePlay]);
+  }, [controlsVisible, panel, errorMsg, showControls, togglePlay]);
+
+  // Handle spatialNav direction override for seekbar scrubbing (runs before moveFocus)
+  useEffect(() => {
+    const onDir = (ev: Event) => {
+      const ce = ev as CustomEvent<{ dir: string; tvId?: string }>;
+      if (!controlsVisible && panel === 'none' && !errorMsg) {
+        ce.preventDefault();
+        if (ce.detail.dir === 'left' && !isLive) {
+          seekBy(-10);
+        } else if (ce.detail.dir === 'right' && !isLive) {
+          seekBy(10);
+        } else {
+          showControls(true);
+        }
+        return;
+      }
+      if (ce.detail.tvId === 'player-seekbar' && !isLive && panel === 'none' && !errorMsg) {
+        if (ce.detail.dir === 'left') {
+          ce.preventDefault();
+          seekBy(-10);
+        } else if (ce.detail.dir === 'right') {
+          ce.preventDefault();
+          seekBy(10);
+        }
+      }
+    };
+    window.addEventListener('yg-player-dir', onDir);
+    return () => window.removeEventListener('yg-player-dir', onDir);
+  }, [controlsVisible, panel, errorMsg, isLive, seekBy, showControls]);
+
+  // Handle hardware TV remote media keys dispatched by App
+  useEffect(() => {
+    const onMedia = (ev: Event) => {
+      const action = (ev as CustomEvent<string>).detail;
+      const v = videoRef.current;
+      if (action === 'playpause') {
+        togglePlay();
+      } else if (action === 'play' && v) {
+        v.play().catch(() => {});
+        showControls(true);
+        window.requestAnimationFrame(() => focusById('player-playpause', false));
+      } else if (action === 'pause' && v) {
+        v.pause();
+        showControls(false);
+        window.requestAnimationFrame(() => focusById('player-playpause', false));
+      } else if (action === 'rw') {
+        seekBy(-10);
+      } else if (action === 'ff') {
+        seekBy(10);
+      } else if (action === 'mute') {
+        setMuted((m) => !m);
+        showControls(true);
+      }
+    };
+    window.addEventListener('yg-player-media', onMedia);
+    return () => window.removeEventListener('yg-player-media', onMedia);
+  }, [togglePlay, seekBy, showControls]);
 
   // Expose internal back handler via DOM custom event dispatched from App
   useEffect(() => {
@@ -469,16 +562,13 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
         ev.preventDefault();
         setPanel('none');
         showControls(true);
+        window.requestAnimationFrame(() => focusById('player-playpause', false));
         return;
-      }
-      if (controlsVisible && !isAudioOnly && !errorMsg) {
-        // First Back hides controls nicely? No, on TV users expect Back to close player immediately or close subpanel first!
-        // Keep close immediate for crisp TV feel once subpanels are closed.
       }
     };
     window.addEventListener('yg-player-back', onPlayerBack);
     return () => window.removeEventListener('yg-player-back', onPlayerBack);
-  }, [panel, controlsVisible, isAudioOnly, errorMsg, showControls]);
+  }, [panel, showControls]);
 
   const videoObjectClass =
     aspect === 'fill' ? 'object-fill' : aspect === 'zoom' ? 'object-cover scale-105' : 'object-contain';
@@ -504,7 +594,12 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
           setIsPlaying(true);
           setIsBuffering(false);
         }}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => {
+          setIsPlaying(false);
+          if (!errorMsg) {
+            showControls(false);
+          }
+        }}
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => {
           setIsBuffering(false);
@@ -673,30 +768,51 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
 
           {/* Bottom Controls Bar */}
           <div className="absolute inset-x-0 bottom-0 z-20 p-6 lg:p-8 bg-gradient-to-t from-black/92 via-black/60 to-transparent flex flex-col gap-4">
-            {/* Seek Bar (VOD) */}
-            {!isLive && duration > 0 && (
-              <div className="flex items-center gap-4">
-                <span className="text-[0.85rem] font-bold text-white tabular-nums w-16 text-center">
+            {/* Seek Bar (VOD) — always LTR so fill, thumb, timestamps, and click/drag match */}
+            {!isLive && Number.isFinite(duration) && duration > 0 && (
+              <div dir="ltr" className="flex items-center gap-4">
+                <span className="text-[0.85rem] font-bold text-white tabular-nums w-16 text-center shrink-0">
                   {formatTime(currentTime)}
                 </span>
                 <div
-                  className="relative flex-1 h-2.5 rounded-full bg-white/25 cursor-pointer"
-                  onClick={(e) => {
+                  role="slider"
+                  aria-label="شريط التقدم"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(duration)}
+                  aria-valuenow={Math.round(currentTime)}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
                     const rect = e.currentTarget.getBoundingClientRect();
-                    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                    if (videoRef.current) videoRef.current.currentTime = pct * duration;
+                    if (rect.width > 0) seekToFraction((e.clientX - rect.left) / rect.width);
                   }}
+                  onPointerMove={(e) => {
+                    if (e.buttons !== 1) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (rect.width > 0) seekToFraction((e.clientX - rect.left) / rect.width);
+                  }}
+                  className="relative flex-1 py-4 cursor-pointer tv-seek-focus flex items-center"
+                  {...tvProps({
+                    id: 'player-seekbar',
+                    zone: 'player',
+                    group: 'p-seek',
+                    down: 'player-playpause',
+                    up: 'player-back',
+                  })}
                 >
-                  <div
-                    className="h-full rounded-full bg-[var(--accent)]"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                  <span
-                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white shadow-lg border-2 border-[var(--accent)]"
-                    style={{ left: `${progressPct}%` }}
-                  />
+                  <div className="relative w-full flex items-center">
+                    <div className="tv-seek-track relative w-full h-1.5 rounded-full bg-white/25 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent)]"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <span
+                      className="tv-seek-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-[var(--accent)] border-2 border-white shadow-lg pointer-events-none"
+                      style={{ left: `${progressPct}%` }}
+                    />
+                  </div>
                 </div>
-                <span className="text-[0.85rem] font-bold text-white/75 tabular-nums w-16 text-center">
+                <span className="text-[0.85rem] font-bold text-white/75 tabular-nums w-16 text-center shrink-0">
                   {formatTime(duration)}
                 </span>
               </div>
@@ -710,7 +826,13 @@ export const TvPlayer: React.FC<TvPlayerProps> = ({
                   onClick={togglePlay}
                   aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
                   className="w-14 h-14 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] grid place-items-center shadow-xl"
-                  {...tvProps({ id: 'player-playpause', zone: 'player', group: 'p-bot', prefer: true })}
+                  {...tvProps({
+                    id: 'player-playpause',
+                    zone: 'player',
+                    group: 'p-bot',
+                    prefer: true,
+                    up: !isLive && Number.isFinite(duration) && duration > 0 ? 'player-seekbar' : 'player-back',
+                  })}
                 >
                   {isPlaying ? <Pause className="w-7 h-7 fill-current" /> : <Play className="w-7 h-7 fill-current" />}
                 </button>

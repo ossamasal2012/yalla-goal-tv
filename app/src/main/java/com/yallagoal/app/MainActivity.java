@@ -60,6 +60,7 @@ public class MainActivity extends AppCompatActivity {
         MIME_TYPES.put("woff", "font/woff");
         MIME_TYPES.put("woff2", "font/woff2");
         MIME_TYPES.put("mp4", "video/mp4");
+        MIME_TYPES.put("webm", "audio/webm");
         MIME_TYPES.put("mp3", "audio/mpeg");
         MIME_TYPES.put("m3u8", "application/vnd.apple.mpegurl");
     }
@@ -85,6 +86,9 @@ public class MainActivity extends AppCompatActivity {
         webView.setBackgroundColor(Color.parseColor("#0A0A0D"));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         rootLayout.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -257,6 +261,11 @@ public class MainActivity extends AppCompatActivity {
             }
             if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
                 dispatchJsKey("MediaFastForward");
+                return true;
+            }
+        } else if (event.getAction() == KeyEvent.ACTION_UP) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_BACK) {
                 return true;
             }
         }

@@ -252,6 +252,15 @@ export function normalizeServerList(raw: unknown): ServerSource[] {
   return out;
 }
 
+function normalizeServerType(raw: string): ServerSource['type'] {
+  const t = (raw || '').trim().toLowerCase();
+  if (t === 'i' || t === 'iframe' || t === 'embed') return 'i';
+  if (t === 'a' || t === 'api') return 'a';
+  return 'v';
+}
+
+const SERVER_TYPE_TOKENS = new Set(['v', 'a', 'i', 'iframe', 'embed', 'api']);
+
 export function normalizeChannelsJson(
   raw: unknown,
   kind: Channel['kind'] = 'live',
@@ -260,6 +269,38 @@ export function normalizeChannelsJson(
   if (!Array.isArray(raw)) return [];
   const result: Channel[] = [];
   raw.forEach((entry, idx) => {
+    // Support compact tuple format used by quran.json and peoms.json:
+    // [name, url, category, type, logo?] OR [name, url, type]
+    if (Array.isArray(entry)) {
+      const name = String(entry[0] ?? '').trim();
+      const url = String(entry[1] ?? '').trim();
+      if (!name || !url) return;
+
+      let category = defaultCategory;
+      let type: ServerSource['type'] = 'v';
+      let logo = '';
+
+      if (entry.length === 3) {
+        const third = String(entry[2] ?? '').trim();
+        if (SERVER_TYPE_TOKENS.has(third.toLowerCase())) {
+          type = normalizeServerType(third);
+        } else if (third) {
+          category = third;
+        }
+      } else {
+        const third = String(entry[2] ?? '').trim();
+        const fourth = String(entry[3] ?? '').trim();
+        if (third) category = third;
+        if (fourth) type = normalizeServerType(fourth);
+        if (entry.length >= 5) logo = String(entry[4] ?? '').trim();
+      }
+
+      const servers: ServerSource[] = [{ type, url, label: 'السيرفر الرئيسي' }];
+      const id = `${kind}-${shortHash(`${name}|${category}|${url}|${idx}`)}`;
+      result.push({ id, name, logo, category, servers, kind });
+      return;
+    }
+
     if (!entry || typeof entry !== 'object') return;
     const obj = entry as Record<string, unknown>;
     const name = pickStr(obj, ['n', 'name', 'title']);
@@ -270,13 +311,7 @@ export function normalizeChannelsJson(
     if (!servers.length) {
       const directUrl = pickStr(obj, ['url', 'u', 'link', 'src']);
       if (directUrl) {
-        const rawType = pickStr(obj, ['type', 't']).toLowerCase();
-        const type: ServerSource['type'] =
-          rawType === 'i' || rawType === 'iframe'
-            ? 'i'
-            : rawType === 'a' || rawType === 'api'
-            ? 'a'
-            : 'v';
+        const type = normalizeServerType(pickStr(obj, ['type', 't']));
         servers = [{ type, url: directUrl, label: 'السيرفر الرئيسي' }];
       }
     }

@@ -12,24 +12,35 @@ const FOCUSABLE_SELECTOR = '[data-tv-focusable="true"]:not([disabled]):not([aria
 const SCOPE_SELECTOR = '[data-tv-scope]';
 
 let activeEl: HTMLElement | null = null;
-let lastFocusMemory = new Map<string, string>();
+const lastFocusMemory = new Map<string, string>();
 let keydownBound = false;
 let currentConfig: SpatialNavConfig = {};
 let lastScrollTime = 0;
+let lastKeyNavTime = 0;
+let lastMouseX = -1;
+let lastMouseY = -1;
 
-function isVisible(el: HTMLElement): boolean {
-  if (!el.isConnected) return false;
+function isQuickVisible(el: HTMLElement | null): boolean {
+  if (!el || !el.isConnected) return false;
   if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 1 && r.height > 1;
+}
+
+function isScopeVisible(el: HTMLElement): boolean {
+  if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
   const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+  if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
     return false;
   }
-  const rect = el.getBoundingClientRect();
-  return rect.width > 1 && rect.height > 1;
+  const r = el.getBoundingClientRect();
+  return r.width > 1 && r.height > 1;
 }
 
 export function getActiveScope(): HTMLElement | null {
-  const scopes = Array.from(document.querySelectorAll<HTMLElement>(SCOPE_SELECTOR)).filter(isVisible);
+  const scopes = Array.from(document.querySelectorAll<HTMLElement>(SCOPE_SELECTOR)).filter(
+    isScopeVisible
+  );
   if (!scopes.length) return document.body;
   // Pick highest data-tv-priority; on ties pick last in DOM (topmost overlay)
   let best = scopes[0];
@@ -51,15 +62,65 @@ export function getScopeKey(scope: HTMLElement | null): string {
 
 function getFocusableElements(scope: HTMLElement | null): HTMLElement[] {
   const root = scope || document.body;
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
-    if (!isVisible(el)) return false;
+  const nodes = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+  const out: HTMLElement[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const el = nodes[i];
+    if (!isQuickVisible(el)) continue;
     // Skip elements inside a hidden nested scope
     const innerScope = el.closest<HTMLElement>(SCOPE_SELECTOR);
     if (innerScope && innerScope !== root && root.contains(innerScope)) {
-      return isVisible(innerScope);
+      if (!isScopeVisible(innerScope)) continue;
     }
-    return true;
-  });
+    out.push(el);
+  }
+  return out;
+}
+
+function isMainZone(el: HTMLElement): boolean {
+  const z = el.dataset.tvZone;
+  return z === 'main' || z === 'keyboard';
+}
+
+/**
+ * Single-container, non-conflicting scroll helper for TV rails and vertical pages.
+ * Never calls scrollIntoView() + scrollTo() together (which caused fighting/jump-back-up bugs).
+ */
+function scrollElementIntoViewClean(el: HTMLElement, fast: boolean): void {
+  const behavior: ScrollBehavior = fast ? 'auto' : 'smooth';
+
+  // 1. Horizontal rail scroll (RTL-safe: relies strictly on bounding rects)
+  const rail = el.closest<HTMLElement>('[data-tv-rail="true"]');
+  if (rail) {
+    const er = el.getBoundingClientRect();
+    const rr = rail.getBoundingClientRect();
+    const desiredCenterOffset = er.left + er.width / 2 - (rr.left + rr.width / 2);
+    if (Math.abs(desiredCenterOffset) > 12) {
+      rail.scrollBy({ left: desiredCenterOffset, behavior });
+    }
+  }
+
+  // 2. Vertical main scroll container
+  const vScroll = el.closest<HTMLElement>('[data-tv-scroll-y="true"]');
+  if (vScroll) {
+    const er = el.getBoundingClientRect();
+    const vr = vScroll.getBoundingClientRect();
+    const padTop = 72;
+    const padBottom = 88;
+    let deltaY = 0;
+    if (er.top < vr.top + padTop) {
+      deltaY = er.top - (vr.top + padTop);
+    } else if (er.bottom > vr.bottom - padBottom) {
+      deltaY = er.bottom - (vr.bottom - padBottom);
+    }
+    if (Math.abs(deltaY) > 6) {
+      const targetTop = Math.max(
+        0,
+        Math.min(vScroll.scrollHeight - vScroll.clientHeight, vScroll.scrollTop + deltaY)
+      );
+      vScroll.scrollTo({ top: targetTop, behavior });
+    }
+  }
 }
 
 function setVisualFocus(el: HTMLElement | null, scroll = true): void {
@@ -76,16 +137,19 @@ function setVisualFocus(el: HTMLElement | null, scroll = true): void {
   el.setAttribute('data-tv-focused', 'true');
   el.classList.add('tv-focus');
 
-  // Remember focus inside its scope & optional zone key
+  // Remember focus inside its scope (NEVER overwrite app-shell memory with a sidebar item
+  // so reopening screens or closing players never pops open the sidebar!)
   const scope = getActiveScope();
   const tvId = el.dataset.tvId;
+  const zone = el.dataset.tvZone;
   if (tvId) {
-    if (scope) lastFocusMemory.set(`scope:${getScopeKey(scope)}`, tvId);
-    const zone = el.dataset.tvZone;
+    if (scope && !(getScopeKey(scope) === 'app-shell' && zone === 'sidebar')) {
+      lastFocusMemory.set(`scope:${getScopeKey(scope)}`, tvId);
+    }
     if (zone) lastFocusMemory.set(`zone:${zone}`, tvId);
   }
 
-  // Keep DOM focus in sync for accessibility & native Enter/Space when safe
+  // Keep DOM focus in sync without letting browser trigger competing auto-scroll
   const isTextInput = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
   if (!isTextInput && document.activeElement !== el) {
     try {
@@ -97,37 +161,16 @@ function setVisualFocus(el: HTMLElement | null, scroll = true): void {
 
   if (scroll) {
     const now = performance.now();
-    const fast = now - lastScrollTime < 140;
+    const fast = now - lastScrollTime < 150;
     lastScrollTime = now;
-    const behavior: ScrollBehavior = fast ? 'auto' : 'smooth';
-
-    // Scroll horizontal rail nicely without jumping the page sideways
-    const rail = el.closest<HTMLElement>('[data-tv-rail="true"]');
-    if (rail) {
-      el.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
-    } else {
-      el.scrollIntoView({ behavior, block: 'nearest', inline: 'nearest' });
-    }
-
-    // If inside a vertical scroller and near top/bottom, give comfortable TV breathing room
-    const vScroll = el.closest<HTMLElement>('[data-tv-scroll-y="true"]');
-    if (vScroll) {
-      const er = el.getBoundingClientRect();
-      const vr = vScroll.getBoundingClientRect();
-      const pad = 64;
-      if (er.top < vr.top + pad) {
-        vScroll.scrollTo({ top: Math.max(0, vScroll.scrollTop - (vr.top + pad - er.top)), behavior });
-      } else if (er.bottom > vr.bottom - pad) {
-        vScroll.scrollTo({ top: vScroll.scrollTop + (er.bottom - (vr.bottom - pad)), behavior });
-      }
-    }
+    scrollElementIntoViewClean(el, fast);
   }
 
   currentConfig.onFocusChange?.(el);
 }
 
 export function focusElement(el: HTMLElement | null, scroll = true): boolean {
-  if (!el || !isVisible(el)) return false;
+  if (!isQuickVisible(el)) return false;
   setVisualFocus(el, scroll);
   return true;
 }
@@ -136,12 +179,12 @@ export function focusById(tvId: string, scroll = true): boolean {
   if (!tvId) return false;
   const scope = getActiveScope();
   const inScope = scope?.querySelector<HTMLElement>(`[data-tv-id="${CSS.escape(tvId)}"]`);
-  if (inScope && isVisible(inScope)) {
+  if (inScope && isQuickVisible(inScope)) {
     setVisualFocus(inScope, scroll);
     return true;
   }
   const anywhere = document.querySelector<HTMLElement>(`[data-tv-id="${CSS.escape(tvId)}"]`);
-  if (anywhere && isVisible(anywhere)) {
+  if (anywhere && isQuickVisible(anywhere)) {
     setVisualFocus(anywhere, scroll);
     return true;
   }
@@ -158,70 +201,24 @@ export function getRememberedFocus(memoryKey: string): string | undefined {
 }
 
 export function getCurrentFocusedElement(): HTMLElement | null {
-  return activeEl && isVisible(activeEl) ? activeEl : null;
-}
-
-export function ensureFocus(preferredId?: string, scroll = false): boolean {
-  const scope = getActiveScope();
-  if (!scope) return false;
-
-  // 1. Explicit preferred id
-  if (preferredId) {
-    const target = scope.querySelector<HTMLElement>(`[data-tv-id="${CSS.escape(preferredId)}"]`);
-    if (target && isVisible(target)) {
-      setVisualFocus(target, scroll);
-      return true;
-    }
-  }
-
-  // 2. Keep current focus if still valid inside active scope
-  if (activeEl && scope.contains(activeEl) && isVisible(activeEl)) {
-    return true;
-  }
-
-  // 3. Last remembered focus for this scope
-  const memId = lastFocusMemory.get(`scope:${getScopeKey(scope)}`);
-  if (memId) {
-    const memEl = scope.querySelector<HTMLElement>(`[data-tv-id="${CSS.escape(memId)}"]`);
-    if (memEl && isVisible(memEl)) {
-      setVisualFocus(memEl, scroll);
-      return true;
-    }
-  }
-
-  // 4. Preferred default inside scope
-  const preferred = scope.querySelector<HTMLElement>('[data-tv-prefer="true"]');
-  if (preferred && isVisible(preferred)) {
-    setVisualFocus(preferred, scroll);
-    return true;
-  }
-
-  // 5. First focusable element
-  const all = getFocusableElements(scope);
-  if (all.length > 0) {
-    setVisualFocus(all[0], scroll);
-    return true;
-  }
-
-  return false;
+  return activeEl && isQuickVisible(activeEl) ? activeEl : null;
 }
 
 export function focusFirstInMain(scroll = false, anchorEl?: HTMLElement | null): boolean {
   const scope = getActiveScope();
   if (!scope) return false;
 
-  const mainCandidates = getFocusableElements(scope).filter(
-    (el) => el.dataset.tvZone === 'main' || el.dataset.tvZone === 'keyboard'
-  );
+  const mainCandidates = getFocusableElements(scope).filter(isMainZone);
   if (!mainCandidates.length) return false;
 
-  if (anchorEl && isVisible(anchorEl)) {
+  if (anchorEl && isQuickVisible(anchorEl)) {
     const from = anchorEl.getBoundingClientRect();
     const fcy = from.top + from.height / 2;
     let best = mainCandidates[0];
     let bestScore = Infinity;
 
-    for (const el of mainCandidates) {
+    for (let i = 0; i < mainCandidates.length; i++) {
+      const el = mainCandidates[i];
       const to = el.getBoundingClientRect();
       const tcy = to.top + to.height / 2;
       const vOverlap = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
@@ -256,12 +253,60 @@ export function blurFocus(): void {
   setVisualFocus(null, false);
 }
 
+export function ensureFocus(preferredId?: string, scroll = false): boolean {
+  const scope = getActiveScope();
+  if (!scope) return false;
+
+  const all = getFocusableElements(scope);
+  if (!all.length) return false;
+
+  const mainOnly = all.filter(isMainZone);
+  const nonSidebar = mainOnly.length > 0 ? mainOnly : all;
+
+  // 1. Explicit preferred id
+  if (preferredId) {
+    const target = all.find((el) => el.dataset.tvId === preferredId);
+    if (target) {
+      setVisualFocus(target, scroll);
+      return true;
+    }
+  }
+
+  // 2. Keep current focus if still valid inside active scope
+  if (activeEl && scope.contains(activeEl) && isQuickVisible(activeEl)) {
+    return true;
+  }
+
+  // 3. Last remembered focus for this scope (skip sidebar if main content exists!)
+  const memId = lastFocusMemory.get(`scope:${getScopeKey(scope)}`);
+  if (memId) {
+    const memEl = nonSidebar.find((el) => el.dataset.tvId === memId);
+    if (memEl) {
+      setVisualFocus(memEl, scroll);
+      return true;
+    }
+  }
+
+  // 4. Preferred default inside scope (prefer main/modal/player over sidebar!)
+  const preferred =
+    nonSidebar.find((el) => el.dataset.tvPrefer === 'true') ||
+    all.find((el) => el.dataset.tvPrefer === 'true');
+  if (preferred) {
+    setVisualFocus(preferred, scroll);
+    return true;
+  }
+
+  // 5. First focusable element (main/keyboard first so sidebar NEVER auto-expands!)
+  setVisualFocus(nonSidebar[0] || all[0], scroll);
+  return true;
+}
+
 function findNextCandidate(
   current: HTMLElement,
   dir: TvDirection,
   candidates: HTMLElement[]
 ): HTMLElement | null {
-  // Check explicit override attribute
+  // Explicit override attribute
   const explicitTarget = current.dataset[
     dir === 'up' ? 'tvUp' : dir === 'down' ? 'tvDown' : dir === 'left' ? 'tvLeft' : 'tvRight'
   ];
@@ -274,101 +319,109 @@ function findNextCandidate(
   const fcx = from.left + from.width / 2;
   const fcy = from.top + from.height / 2;
   const currentGroup = current.dataset.tvGroup;
+  const currentZone = current.dataset.tvZone;
 
   let best: HTMLElement | null = null;
   let bestScore = Infinity;
 
-  for (const el of candidates) {
+  for (let i = 0; i < candidates.length; i++) {
+    const el = candidates[i];
     if (el === current) continue;
+
+    const elZone = el.dataset.tvZone;
+
+    // Never jump vertically across sidebar <-> main boundary
+    if (
+      (dir === 'up' || dir === 'down') &&
+      ((currentZone === 'main' && elZone === 'sidebar') ||
+        (currentZone === 'sidebar' && elZone === 'main') ||
+        (currentZone === 'keyboard' && elZone === 'sidebar') ||
+        (currentZone === 'sidebar' && elZone === 'keyboard'))
+    ) {
+      continue;
+    }
+
+    // Never jump horizontally between two sidebar items
+    if ((dir === 'left' || dir === 'right') && currentZone === 'sidebar' && elZone === 'sidebar') {
+      continue;
+    }
+
+    // Never pick sidebar directly from main/keyboard during geometric search;
+    // the explicit edge fallback in moveFocus handles entering the sidebar cleanly.
+    if (dir === 'right' && (currentZone === 'main' || currentZone === 'keyboard') && elZone === 'sidebar') {
+      continue;
+    }
+
     const to = el.getBoundingClientRect();
     const tcx = to.left + to.width / 2;
     const tcy = to.top + to.height / 2;
+    const sameGroup = Boolean(currentGroup && el.dataset.tvGroup === currentGroup);
+    const vOverlapRaw = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
+
+    // Keep horizontal navigation in main content strictly on the SAME row or SAME group
+    // so pressing ArrowRight at a row's right edge enters the sidebar immediately on the FIRST press
+    // instead of jumping diagonally upward to a hero button or header!
+    if (
+      (dir === 'left' || dir === 'right') &&
+      currentZone === 'main' &&
+      elZone === 'main' &&
+      !sameGroup &&
+      vOverlapRaw <= 0
+    ) {
+      continue;
+    }
 
     let mainGap = 0;
     let crossGap = 0;
     let overlap = false;
 
     if (dir === 'right') {
-      if (tcx <= fcx + 4) continue;
-      mainGap = Math.max(0, to.left - from.right);
       const centerDelta = tcx - fcx;
       if (centerDelta <= 4) continue;
-      const vOverlap = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
-      overlap = vOverlap > 6;
+      mainGap = Math.max(0, to.left - from.right);
+      overlap = vOverlapRaw > 6;
       crossGap = overlap ? 0 : Math.min(Math.abs(to.top - from.bottom), Math.abs(from.top - to.bottom));
       mainGap = mainGap > 0 ? mainGap : centerDelta * 0.45;
     } else if (dir === 'left') {
-      if (tcx >= fcx - 4) continue;
-      mainGap = Math.max(0, from.left - to.right);
       const centerDelta = fcx - tcx;
       if (centerDelta <= 4) continue;
-      const vOverlap = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
-      overlap = vOverlap > 6;
+      mainGap = Math.max(0, from.left - to.right);
+      overlap = vOverlapRaw > 6;
       crossGap = overlap ? 0 : Math.min(Math.abs(to.top - from.bottom), Math.abs(from.top - to.bottom));
       mainGap = mainGap > 0 ? mainGap : centerDelta * 0.45;
     } else if (dir === 'down') {
-      if (tcy <= fcy + 4) continue;
-      mainGap = Math.max(0, to.top - from.bottom);
       const centerDelta = tcy - fcy;
-      if (centerDelta <= 4) continue;
+      if (centerDelta <= 8 || to.top < from.top + 8) continue;
+      mainGap = Math.max(0, to.top - from.bottom);
       const hOverlap = Math.min(from.right, to.right) - Math.max(from.left, to.left);
       overlap = hOverlap > 6;
       crossGap = overlap ? 0 : Math.min(Math.abs(to.left - from.right), Math.abs(from.left - to.right));
-      mainGap = mainGap > 0 ? mainGap : centerDelta * 0.45;
+      mainGap = mainGap > 0 ? mainGap : centerDelta * 0.5;
     } else {
-      if (tcy >= fcy - 4) continue;
-      mainGap = Math.max(0, from.top - to.bottom);
       const centerDelta = fcy - tcy;
-      if (centerDelta <= 4) continue;
+      if (centerDelta <= 8 || to.bottom > from.bottom - 8) continue;
+      mainGap = Math.max(0, from.top - to.bottom);
       const hOverlap = Math.min(from.right, to.right) - Math.max(from.left, to.left);
       overlap = hOverlap > 6;
       crossGap = overlap ? 0 : Math.min(Math.abs(to.left - from.right), Math.abs(from.left - to.right));
-      mainGap = mainGap > 0 ? mainGap : centerDelta * 0.45;
+      mainGap = mainGap > 0 ? mainGap : centerDelta * 0.5;
     }
 
     const euclidCenter =
       dir === 'left' || dir === 'right' ? Math.abs(tcy - fcy) : Math.abs(tcx - fcx);
 
-    let score = mainGap * 1.1 + crossGap * 3.8 + euclidCenter * 0.55;
+    let score =
+      dir === 'up' || dir === 'down'
+        ? mainGap * 2.2 + crossGap * 2.8 + euclidCenter * 0.35
+        : mainGap * 1.15 + crossGap * 3.8 + euclidCenter * 0.55;
 
-    // Strongly reward aligned overlaps in grids & rails
-    if (overlap) score *= 0.62;
+    if (overlap) score *= 0.65;
 
     // Within a horizontal rail, strongly prefer moving along same rail on left/right
     if (currentGroup && el.dataset.tvGroup === currentGroup && (dir === 'left' || dir === 'right')) {
       score *= 0.25;
     }
 
-    // Prefer moving directly between adjacent sections when pressing up/down
-    if (
-      currentGroup &&
-      el.dataset.tvGroup &&
-      el.dataset.tvGroup !== currentGroup &&
-      (dir === 'up' || dir === 'down') &&
-      overlap
-    ) {
-      score *= 0.85;
-    }
-
-    // Keep vertical navigation strictly inside the sidebar when inside sidebar, and strictly inside main when inside main
-    if (
-      (dir === 'up' || dir === 'down') &&
-      ((current.dataset.tvZone === 'main' && el.dataset.tvZone === 'sidebar') ||
-        (current.dataset.tvZone === 'sidebar' && el.dataset.tvZone === 'main'))
-    ) {
-      continue;
-    }
-
-    // Never jump horizontally from one sidebar item to another sidebar item
-    if (
-      (dir === 'left' || dir === 'right') &&
-      current.dataset.tvZone === 'sidebar' &&
-      el.dataset.tvZone === 'sidebar'
-    ) {
-      continue;
-    }
-
-    // When moving RIGHT from main content towards sidebar (in RTL sidebar is on right), allow it nicely
     if (score < bestScore) {
       bestScore = score;
       best = el;
@@ -384,11 +437,11 @@ export function moveFocus(dir: TvDirection): boolean {
   const candidates = getFocusableElements(scope);
   if (!candidates.length) return false;
 
-  if (!activeEl || !scope.contains(activeEl) || !isVisible(activeEl)) {
+  if (!activeEl || !scope.contains(activeEl) || !isQuickVisible(activeEl)) {
     return ensureFocus(undefined, true);
   }
 
-  // Deterministic RTL exit: ArrowLeft from the sidebar always leaves & collapses the sidebar into main content
+  // Deterministic RTL exit: ArrowLeft from sidebar always exits & collapses sidebar into main content
   if (dir === 'left' && activeEl.dataset.tvZone === 'sidebar') {
     if (focusFirstInMain(true, activeEl)) {
       return true;
@@ -403,18 +456,17 @@ export function moveFocus(dir: TvDirection): boolean {
     return true;
   }
 
-  // If moving horizontally within a rail hits the edge, don't trap unexpectedly:
-  // allow moving Right from the rightmost main item to the sidebar
-  if (dir === 'right' && activeEl.dataset.tvZone === 'main') {
+  // Only when hitting the rightmost edge of main/keyboard content, ArrowRight enters the sidebar
+  if (dir === 'right' && (activeEl.dataset.tvZone === 'main' || activeEl.dataset.tvZone === 'keyboard')) {
     const activeRailEl = scope.querySelector<HTMLElement>(
       '[data-tv-zone="sidebar"][data-tv-active="true"]'
     );
-    if (activeRailEl && isVisible(activeRailEl)) {
+    if (activeRailEl && isQuickVisible(activeRailEl)) {
       setVisualFocus(activeRailEl, false);
       return true;
     }
     const firstSidebar = scope.querySelector<HTMLElement>('[data-tv-zone="sidebar"]');
-    if (firstSidebar && isVisible(firstSidebar)) {
+    if (firstSidebar && isQuickVisible(firstSidebar)) {
       setVisualFocus(firstSidebar, false);
       return true;
     }
@@ -425,8 +477,8 @@ export function moveFocus(dir: TvDirection): boolean {
 
 export function activateFocused(): boolean {
   const scope = getActiveScope();
-  if (!activeEl || (scope && !scope.contains(activeEl)) || !isVisible(activeEl)) {
-    ensureFocus(undefined, true);
+  if (!activeEl || (scope && !scope.contains(activeEl)) || !isQuickVisible(activeEl)) {
+    ensureFocus(undefined, false);
     return false;
   }
   const el = activeEl;
@@ -435,7 +487,7 @@ export function activateFocused(): boolean {
     return true;
   }
   el.classList.add('tv-press');
-  window.setTimeout(() => el.classList.remove('tv-press'), 140);
+  window.setTimeout(() => el.classList.remove('tv-press'), 110);
   el.click();
   return true;
 }
@@ -448,6 +500,9 @@ function handleKeyDown(e: KeyboardEvent): void {
     (target.tagName === 'TEXTAREA' ||
       (target.tagName === 'INPUT' &&
         ['text', 'search', 'password', 'url', 'email'].includes((target as HTMLInputElement).type)));
+
+  // Mark recent remote navigation so stationary mouse cursors never hijack focus
+  lastKeyNavTime = performance.now();
 
   // Android TV / Keyboard Back button
   if (key === 'Escape' || key === 'BrowserBack' || key === 'GoBack' || key === 'XF86Back') {
@@ -504,7 +559,6 @@ function handleKeyDown(e: KeyboardEvent): void {
   else if (key === 'ArrowRight') dir = 'right';
 
   if (dir) {
-    // Allow horizontal cursor movement inside focused text input if actively typing
     if (isEditingText && (dir === 'left' || dir === 'right')) {
       return;
     }
@@ -531,7 +585,18 @@ function handleKeyDown(e: KeyboardEvent): void {
   }
 }
 
-function handlePointerOver(e: MouseEvent): void {
+/**
+ * Only allow genuine mouse movement to move focus — NEVER synthetic mouseover events
+ * triggered when the page scrolls under a stationary cursor after a remote keypress!
+ */
+function handlePointerMove(e: MouseEvent): void {
+  const dx = Math.abs(e.clientX - lastMouseX);
+  const dy = Math.abs(e.clientY - lastMouseY);
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+  if (dx < 3 && dy < 3) return;
+  if (performance.now() - lastKeyNavTime < 650) return;
+
   const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(FOCUSABLE_SELECTOR);
   if (!target) return;
   const scope = getActiveScope();
@@ -545,12 +610,10 @@ export function initSpatialNav(config: SpatialNavConfig): () => void {
   currentConfig = config;
   if (!keydownBound) {
     window.addEventListener('keydown', handleKeyDown, { capture: true });
-    window.addEventListener('mouseover', handlePointerOver, { passive: true });
+    window.addEventListener('mousemove', handlePointerMove, { passive: true });
     keydownBound = true;
   }
-  return () => {
-    // Keep listener bound globally if remounted by React StrictMode, just update config on mount
-  };
+  return () => {};
 }
 
 export function updateSpatialNavConfig(config: SpatialNavConfig): void {
