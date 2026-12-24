@@ -12,8 +12,8 @@ android {
     compileSdk 34
 
     defaultConfig {
-        // لتثبيت نسخة التلفاز بجانب نسخة الهاتف غيّره إلى "com.yallagoal.tv"
-        applicationId "com.yallagoal.app"
+        // معرّف مستقل لنسخة التلفاز لإمكانية تثبيتها بجانب نسخة الهاتف (com.yallagoal.app)
+        applicationId "com.yallagoal.tv"
         minSdk 23
         targetSdk 34
         versionCode ygVersionCode
