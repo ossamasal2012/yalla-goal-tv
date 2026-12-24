@@ -221,7 +221,7 @@ export const TvSettingsScreen: React.FC<TvSettingsScreenProps> = ({
 
         <button
           type="button"
-          onClick={onClearRecents
+          onClick={onClearRecents}
           className="p-5 rounded-3xl bg-[var(--bg-2)] border border-[var(--line-2)] text-right flex items-center gap-3.5"
           {...tvProps({ id: 'set-clear-recent', zone: 'main', group: 'set-actions' })}
         >
