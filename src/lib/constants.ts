@@ -50,5 +50,6 @@ export const STORAGE_KEYS = {
   LAST_SERVER: 'yalla_tv_last_xtream_server',
 } as const;
 
-export const APP_VERSION = '8.7 TV';
+// Generated from app/build.gradle by vite.config.ts. Do not edit manually.
+export const APP_VERSION = __APP_VERSION__;
 export const APP_AUTHOR = 'أُسامه';
